@@ -36,7 +36,7 @@
 
 ## 설치와 실행
 
-**필요 환경**　Python 3.10 이상, Git, 터미널. Python 표준 라이브러리를 사용하므로 `pip install`은 필요 없다. 검증 환경은 Windows, Python 3.12.10, Git 2.38.1이다. GitHub 저장소와 보너스 PR 링크는 비공개이므로 링크를 열거나 클론하려면 계정에 읽기 권한이 있어야 한다.
+**필요 환경**　Python 3.10 이상, Git, 터미널. Python 표준 라이브러리를 사용하므로 `pip install`은 필요 없다. 검증 환경은 Windows, Python 3.12.10, Git 2.38.1이다. 이 제출 저장소는 로그인 없이 열람하거나 클론할 수 있다. 별도 저장소에 있는 보너스 PR을 열려면 해당 저장소의 읽기 권한이 필요하다.
 
 ```sh
 git clone https://github.com/hollith7-web/ai-gitgen.git
