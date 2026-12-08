@@ -18,6 +18,9 @@ class Change:
 
     @property
     def staged(self) -> bool:
+        # Unmerged entries have conflict stages but no resolved index entry.
+        if self.code in {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}:
+            return False
         return self.code != "??" and self.code[0] != " "
 
 
@@ -43,8 +46,10 @@ SECRET_PATTERN = re.compile(
 ASSIGNMENT_PATTERN = re.compile(
     r"(\b[\w-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|"
     r"client[_-]?secret|password|passwd|secret|token)[\w-]*[\"']?[ \t]*[:=][ \t]*)"
-    r"(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s,;#}\]]+)",
-    re.IGNORECASE,
+    # Consume escapes inside quoted values; redact to end of line if unclosed.
+    r"""(?:"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|(?=\r?$))"""
+    r"""|'(?:\\[^\r\n]|[^'\\\r\n])*(?:'|(?=\r?$))|[^\s,;#}\]]+)""",
+    re.IGNORECASE | re.MULTILINE,
 )
 EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 PHONE_PATTERN = re.compile(r"(?<!\w)(?:\+82[- .]?(?:0)?|0)1[016789][- .]?\d{3,4}[- .]?\d{4}(?!\w)")
@@ -141,9 +146,15 @@ def build_context(branch: str, changes: list[Change], scope: str, background: st
     diff_lines = 0
     clipped_diff = False
     chars_left = 24_000 if safe_mode else 60_000
-    for change in sendable[:max_files]:
+    excluded_files = len(changes) - len(sendable)
+    omitted_files = 0
+    for index, change in enumerate(sendable):
+        if len(files) == max_files:
+            omitted_files = len(sendable) - index
+            break
         diffs = file_diffs(change, scope)
         if any(PRIVATE_KEY_PATTERN.search(patch) for _, patch in diffs):
+            excluded_files += 1
             continue
         patches = []
         for kind, patch in diffs:
@@ -159,10 +170,8 @@ def build_context(branch: str, changes: list[Change], scope: str, background: st
             if kept:
                 patches.append({"kind": kind, "text": "\n".join(kept)})
         display_path = sanitize(change.path, api_key, safe_mode)
-        files.append({"status": change.code, "path": display_path, "patches": patches})
-
-    excluded_files = len(changes) - len(sendable) + min(len(sendable), max_files) - len(files)
-    omitted_files = max(0, len(sendable) - max_files)
+        status = change.code[0] + " " if scope == "staged" else change.code
+        files.append({"status": status, "path": display_path, "patches": patches})
     data = {
         "branch": sanitize(branch, api_key, safe_mode),
         "scope": scope,

@@ -136,6 +136,51 @@ class CLITest(unittest.TestCase):
         self.assertNotIn("worktree value", json.dumps(files))
         self.assertEqual(self.git("status", "--porcelain=v1"), before)
 
+    def test_staged_payload_describes_only_the_index(self):
+        path = Path("indexed.txt")
+        path.write_text("selected\n", encoding="utf-8")
+        self.git("add", "indexed.txt")
+        path.unlink()
+        self.assertEqual(self.preview()["files"][0]["status"], "AD")
+        entry = self.preview("--scope", "staged")["files"][0]
+        self.assertEqual(entry["status"], "A ")
+        self.assertEqual([patch["kind"] for patch in entry["patches"]], ["staged"])
+
+    def test_staged_scope_skips_unresolved_merge(self):
+        path = Path("shared.txt")
+        path.write_text("base\n", encoding="utf-8")
+        self.git("add", "shared.txt")
+        self.git("commit", "-qm", "base")
+        self.git("checkout", "-qb", "side")
+        path.write_text("side\n", encoding="utf-8")
+        self.git("commit", "-qam", "side")
+        self.git("checkout", "-q", "main")
+        path.write_text("main\n", encoding="utf-8")
+        self.git("commit", "-qam", "main")
+        result = subprocess.run(["git", "merge", "side"], capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(self.preview()["files"][0]["status"], "UU")
+        code, out, err = self.run_cli("commit", "--scope", "staged")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("0개 선택", out)
+        self.assertIn("AI API 요청 시도: 0회", out)
+
+    def test_content_exclusion_preserves_slot_for_next_file(self):
+        Path("a.txt").write_text("-----BEGIN PRIVATE KEY-----\nfixture only\n", encoding="utf-8")
+        Path("b.txt").write_text("review this change\n", encoding="utf-8")
+        Path("c.txt").write_text("over the limit\n", encoding="utf-8")
+        data = self.preview("--max-files", "1")
+        self.assertEqual([entry["path"] for entry in data["files"]], ["b.txt"])
+        self.assertEqual((data["excluded_files"], data["omitted_files"]), (1, 1))
+
+    def test_quoted_credentials_are_masked_through_escaped_delimiters(self):
+        Path("sample.json").write_text(json.dumps({"password": 'example"private-tail'}), encoding="utf-8")
+        for mode in ("--safe-mode", "--no-safe-mode"):
+            with self.subTest(mode=mode):
+                text = self.preview(mode)["files"][0]["patches"][0]["text"]
+                self.assertIn("[REDACTED]", text)
+                self.assertNotIn("private-tail", text)
+
     def test_staged_deletion_and_new_binary(self):
         Path("gone.txt").write_text("removed\n", encoding="utf-8")
         self.git("add", "gone.txt")
