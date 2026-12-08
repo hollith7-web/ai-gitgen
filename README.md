@@ -5,11 +5,20 @@
 | 평가할 내용 | 증빙 |
 | --- | --- |
 | 필수 과제 | Git 수집부터 출력까지 `all` 한 번으로 확인. Codyssey 실호출 3회 성공, 매 실행 API 요청 시도 1회. [실제 출력](#실제-codyssey-실행-결과) |
-| API 키 없이 검증 | Windows에서 로컬 자동 테스트 14개 통과. 깨끗한 저장소와 안전 모드를 API 없이 재현 가능. [설치와 실행](#설치와-실행) · [검증 결과](#검증-결과) |
+| API 키 없이 검증 | Windows에서 자동 테스트 18개 통과. 임시 Git 저장소에서 수집·마스킹을, 로컬 HTTP 서버에서 요청·응답 처리를 재현한다. [설치와 실행](#설치와-실행) · [검증 결과](#검증-결과) |
 | 보너스 | 이전 미션 A-N-01의 [실제 PR #1](https://github.com/hollith7-web/codyssey-a-n-01/pull/1) 작성, 컨벤션 비교, 안전 모드 수치 검증. [보너스 증빙](#보너스-증빙) |
 | 제출 이력 | `feat/git-draft-generator`에서 구현·문서를 별도 커밋하고 `main`에 병합. [개발 이력](#개발-이력) |
 
 **목차**　[미션 범위](#미션-범위) · [설치와 실행](#설치와-실행) · [구현과 설계](#구현과-설계) · [실제 출력](#실제-codyssey-실행-결과) · [검증 결과](#검증-결과) · [보너스 증빙](#보너스-증빙) · [개발 이력](#개발-이력) · [동료평가 질문](#동료평가-질문)
+
+### 동료평가 진행 순서
+
+| 순서 | 평가자가 할 일 | 확인할 결과 |
+| --- | --- | --- |
+| 1. Git 입력 확인 | [키 없이 재현](#키-없이-재현)의 PowerShell 또는 Bash 예제를 실행한다. | 첫 실행은 변경 없음으로 종료한다. 다음 두 실행의 JSON에는 선택한 파일과 패치가 보이고, 요청 시도는 세 번 모두 0회다. |
+| 2. 초안 품질 판정 | [실제 터미널 출력](#실제-codyssey-실행-결과)의 커밋 제목과 PR 본문을 [최종 PR](https://github.com/hollith7-web/codyssey-a-n-01/pull/1)과 비교한다. | 커밋 제목은 그대로 채택했다. PR에는 보고서 갱신과 두 검사의 서로 다른 종료 코드를 명시했다. |
+| 3. 결함과 수정 확인 | [재검토 결과](#재검토에서-재현한-결함)의 입력과 기대값을 읽고 전체 테스트를 실행한다. | 마지막 줄은 `OK`, 그 위는 `Ran 18 tests`다. 응답 검증에는 로컬 HTTP 서버를 사용한다. |
+| 4. 설계 설명 | `--context`를 빼면 초안에서 무엇을 알기 어려운지 설명한다. | diff로는 바뀐 줄을 알 수 있다. 변경 동기와 실제 테스트 성공 여부는 작성자가 근거를 제공해야 한다. |
 
 ## 미션 범위
 
@@ -203,7 +212,14 @@ Git은 인자 배열로 호출해 파일명을 셸 명령으로 해석하지 않
 python -X utf8 /path/to/ai-gitgen/main.py all --scope staged --max-files 1 --language en --convention conventional --context 'Help reviewers verify the committed image candidates with a short README guide. Observed check_t01_candidates.py exits 0 with 18 candidates, 17 passed and one intentional rejection, and updates reports/spec_check.json. validate_t01_package.py --style-min 6 exits 1 on the committed fixtures because 18 manual reviews are pending.'
 ```
 
-아래는 마지막 성공 실행의 터미널 기록에서 요약과 각 PR 절의 첫 불릿을 발췌한 결과다. 영문 제목은 이전 저장소 컨벤션을 적용한 결과다.
+처음 두 실행의 터미널 기록에는 아래 제목이 실제로 남았다. 1차에서 기본 스타일을 요청해도 접두사가 생긴 것이 제목 후처리를 보강한 근거다. 두 초안 모두 PR 제목에 쓴 `read-only`는 실제 스크립트 동작과 어긋났다.
+
+| 당시 실행 | 실제 커밋 제목 | 실제 PR 제목 |
+| --- | --- | --- |
+| 1차 `plain` | `docs: add reviewer quick-check section` | `docs: add read-only reviewer verification path to README` |
+| 2차 `conventional` | `docs: add reviewer quick-check section to README` | `docs: add read-only reviewer verification path to README` |
+
+아래는 3차 성공 실행의 터미널 기록에서 요약과 각 PR 절의 첫 불릿을 발췌한 결과다. 영문 제목은 이전 저장소 컨벤션을 적용한 결과다.
 
 ```text
 [INFO] 현재 브랜치: docs/reviewer-quick-check
@@ -266,6 +282,23 @@ python -X utf8 -m unittest discover -s tests -v
 | 안전 모드 | 알려진 비밀번호와 실행 키 제거, 민감 경로만 있는 경우 0회, 이메일·전화 형태 ON/OFF 차이, 파일·diff 줄 제한. |
 
 처음 제출한 `main`을 새 디렉터리에 클론해 **자동 테스트 14개 통과**와 변경 없는 `all`의 요청 시도 `0`회를 확인했다. 자동 테스트는 임시 Git 저장소와 로컬 HTTP 서버를 사용하므로 API 키와 Codyssey 사용량이 필요 없다. 실서비스 성공과 인위적으로 만든 실패 시나리오는 서로 다른 검증이다.
+
+### 재검토에서 재현한 결함
+
+과제 원문의 세 기준인 **선택한 Git 변경을 정확히 전달하는가**, **민감정보를 제거하는가**, **입력 제한 안에서 의미 있는 변경을 남기는가**를 기존 구현에 다시 적용했다. 아래 네 사례는 수정 전 코드에서 각각 실패하는 것을 확인한 뒤 같은 입력으로 재실행했다.
+
+| 재현 입력 | 수정 전 관찰 | 수정 후 기대값과 결과 |
+| --- | --- | --- |
+| 새 파일을 `git add`한 뒤 디스크에서만 삭제하고 `--scope staged` 실행 | 패치는 추가인데 모델 입력의 상태는 `AD`였다. 초안에 미스테이징 삭제까지 반영할 수 있었다. | 요청 JSON은 `"status": "A "`와 `staged` 패치 하나를 담는다. 전체 범위에서는 원래 상태 `AD`를 볼 수 있다. |
+| 두 브랜치가 같은 줄을 수정해 `UU` 충돌을 만들고 `commit --scope staged` 실행 | 커밋할 버전이 확정되지 않은 파일을 선택해 키 설정 단계까지 진행했다. | 충돌 파일 하나만 있는 경우 선택 0개, 요청 0회, 종료 코드 0이다. `--scope all`에서는 `UU`가 보인다. 충돌을 해결해 `git add`하면 해결한 내용이 staged 범위에 들어간다. |
+| 파일 한도 1개에서 첫 파일의 diff에 개인 키 시작 표식, 다음 두 파일에 일반 변경 배치 | 첫 파일을 내용 검사로 제외한 뒤 탐색을 끝내 정상 변경도 전송 대상에서 사라졌다. | 다음 정상 파일 한 개가 선택된다. 내용 검사로 제외한 파일 1개와 한도 때문에 읽지 않은 파일 1개를 따로 집계한다. |
+| JSON의 더미 비밀번호 안에 이스케이프된 큰따옴표 삽입 | 값의 중간 따옴표에서 마스킹이 끝나 뒤쪽 문자열이 미리보기에 남았다. | ON/OFF 모두 값 전체가 `[REDACTED]`로 치환된다. 회귀 테스트는 요청용 패치에 더미 값의 뒷부분이 없는지도 검사한다. |
+
+최초 제출 때 통과한 14개에 위 4개를 더해 **18개 모두 통과**했다. 이 재검토에서 Codyssey에 보낸 추가 요청은 **0회**다. 한 사례만 시연하려면 아래처럼 실행한다. 해당 테스트는 임시 저장소에 실제 병합 충돌을 만든 뒤 CLI의 선택 파일 수와 종료 결과를 검사한다.
+
+```sh
+python -X utf8 -m unittest discover -s tests -k unresolved_merge -v
+```
 
 ### 오류 확인
 
@@ -332,7 +365,8 @@ A-N-01은 이미지 후보와 품질 검수 자료를 제공한다. 평가자가
 | 2 | [c80a966](https://github.com/hollith7-web/ai-gitgen/commit/c80a966003c06b86243ac40db773304c44d73fc7) · Generate Git drafts with the Codyssey API | Codyssey의 Anthropic Messages 규격에 맞춰 CLI, Git 수집, 마스킹, 출력 검증과 로컬 HTTP 테스트를 추가했다. |
 | 3 | [0509e1b](https://github.com/hollith7-web/ai-gitgen/commit/0509e1b2c0cbc01fe495a3bc857d903c89928c59) · Add usage, peer review, and verification guides | 실호출·보너스 PR·컨벤션·안전 모드 결과를 기록하고 사용 및 동료평가 문서를 추가했다. |
 | 4 | [6934981](https://github.com/hollith7-web/ai-gitgen/commit/693498180ceec3b86fd32529632eff83feae1b39) · Merge implementation and documentation | 기능 브랜치를 `main`에 병합하고 두 브랜치를 GitHub에 올렸다. |
-| 5 | [README 변경 이력](https://github.com/hollith7-web/ai-gitgen/commits/main/README.md) · 평가용 README 보강 | 요구사항, 출력 증빙, 보너스 전후 비교, Git 이력과 키 없는 재현 절차를 README에 통합했다. |
+| 5 | [a92d91b](https://github.com/hollith7-web/ai-gitgen/commit/a92d91bd9e671ebdbbfd1ea4e2607c0de9335aa8) · 평가용 README 보강 | 요구사항, 출력 증빙, 보너스 전후 비교, Git 이력과 키 없는 재현 절차를 README에 통합했다. |
+| 6 | [4076a44](https://github.com/hollith7-web/ai-gitgen/commit/4076a44b72004906cc3c9bd9ff4514ce8975534e) · Git 수집과 마스킹 수정 | 스테이징 이후의 삭제, 미해결 병합, 내용 제외와 파일 한도의 조합, 따옴표가 든 비밀번호를 실제 입력으로 재현하고 고쳤다. 네 회귀 테스트의 수정 전후 관찰값은 [재검토 결과](#재검토에서-재현한-결함)에 정리했다. |
 
 [main 전체 이력](https://github.com/hollith7-web/ai-gitgen/commits/main/) · [구현 브랜치](https://github.com/hollith7-web/ai-gitgen/tree/feat/git-draft-generator)
 
