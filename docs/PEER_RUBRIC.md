@@ -1240,23 +1240,110 @@ def structured_output(raw: bytes) -> dict:
 
 **발표용 답변**
 
-**두 프롬프트에 공통으로** `git status`에서 얻은 변경 파일명과 상태, `git diff`에서 얻은 추가·삭제 줄, `--context`로 입력한 변경 이유와 실제 테스트 결과를 넣었습니다. 파일명과 상태로 변경 범위를 정하고, diff로 어떤 동작이 바뀌었는지 확인합니다. 변경 동기와 테스트 통과 여부는 코드만 보고 알기 어려워 작성자가 제공한 정보를 근거로 쓰게 했습니다.
+같은 변경 범위라면 두 명령 모두 브랜치, 변경 파일과 상태, diff, 작성자가 `--context`로 제공한 배경을 사용합니다. **커밋은 이력에 남길 제목 한 줄을, PR은 동료가 변경 이유와 검증 방법까지 읽을 수 있는 초안을 요청합니다.** 두 경우 모두 AI가 변경 사항을 먼저 요약하고 같은 응답에 결과를 담습니다.
 
-**커밋용**은 Git 이력에서 핵심 변경을 한눈에 파악할 수 있도록 변경 사항을 1~3개로 요약한 뒤(`summary`), 그 요약을 바탕으로 접두사까지 포함해 가급적 50자 이내의 제목 한 줄(`commit_title`)을 쓰도록 했습니다.
+| 명령 | 프롬프트에서 요청하는 작업 | 기본 스키마의 필수 필드 |
+| --- | --- | --- |
+| [commit](#q3-3-commit) | 요약을 토대로 짧은 제목 작성 | `summary`, `commit_title` |
+| [pr](#q3-3-pr) | 제목과 변경 이유·수정 내용·검증 절차 작성 | `summary`, `pr_title`, `why`, `what`, `how_to_test` |
+| `all` | 한 번의 요청에서 두 초안 작성 | 위 두 목록에서 `summary`를 한 번만 포함한 6개 |
 
-**PR용**은 동료가 변경의 필요성을 판단하고 직접 검증할 수 있도록 같은 요약에 80자 이내의 제목(`pr_title`)과 다음 세 항목을 추가했습니다. 각 항목은 1~3개의 문장으로 요청하고 Python이 문장 앞에 불릿을 붙입니다.
+아래는 기본 설정(`ko`, `plain`)에서 **실제 프롬프트의 핵심 문장과 생성된 전체 스키마**다. 두 응답 예시는 README에 테스트 명령 한 줄을 추가한 변경을 기준으로 작성했다.
 
-- **Why**에는 `--context`에 적은 변경 이유를 씁니다. 이유가 불분명하면 추측을 피하고 확인이 필요하다고 표시합니다.
-- **What**에는 diff에서 확인한 핵심 수정을 씁니다. 예를 들어 README에 테스트 명령을 추가했다면 문서에 실행 예시를 넣었다고 설명합니다.
-- **How to Test**에는 동료가 따라 할 명령이나 확인 절차를 씁니다. 실행 결과를 제공받은 경우에만 테스트가 통과했다고 쓰도록 했습니다.
+<a id="q3-3-commit"></a>
 
-작성 언어와 제목·목록 규칙, 필수 JSON 필드는 `system`에 넣고 위의 Git 자료와 배경은 `messages[0].content`에 담았습니다. 이렇게 하면 파일 안에 적힌 문구를 변경 자료로 다루고, 응답을 받은 뒤에는 Python이 필드별로 제목 길이와 빈 항목을 검사할 수 있습니다.
+#### ① 커밋용 · `python main.py commit`
 
-**상세 설명과 코드 근거**
+**프롬프트**　[요약 지시와 커밋 전용 조건 · draft.py 38–41행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L38-L41) · [필드 목록 삽입 · 54–55행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L54-L55)
 
-#### ① 어떤 값이 어디에 들어가나요?
+```text
+Write 1 to 3 concise items in the summary array first.
+Base commit_title on the summary. Aim for 50 characters or fewer including any prefix.
+Requested fields: summary, commit_title.
+```
 
-`main`에서 `output_schema`로 응답 형식을 정하고 `instructions`로 작성 지침을 만든 뒤, 두 값과 Git 자료를 `request_payload`에 전달합니다. [main.py 72–75행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L75)
+AI가 `summary`에 핵심 변경 1~3개를 먼저 쓰고, 그 요약에서 가장 중요한 내용을 골라 `commit_title` 한 줄로 표현하게 한다. Git 이력에서 읽기 쉽도록 접두사를 포함해 **50자 이내를 권장**한다. [출력 코드](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L102-L107)는 50자를 넘으면 안내 대상으로 표시하고 제목을 최대 72자로 제한한다.
+
+**응답 스키마**　[요약과 제목 필드 생성 · draft.py 18–21행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L18-L21) · [필수 필드 지정 · 27–28행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L27-L28)
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "summary": {"type": "array", "items": {"type": "string"}},
+    "commit_title": {"type": "string"}
+  },
+  "required": ["summary", "commit_title"],
+  "additionalProperties": false
+}
+```
+
+**응답 예시**　요약은 여러 문장을 담을 수 있는 배열이고, 복사할 제목은 문자열 하나다.
+
+```json
+{
+  "summary": ["README에 unittest 실행 명령을 추가함"],
+  "commit_title": "README에 테스트 실행 명령 추가"
+}
+```
+
+<a id="q3-3-pr"></a>
+
+#### ② PR용 · `python main.py pr`
+
+**프롬프트**　[공통 요약과 PR 전용 조건 · draft.py 38–48행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L38-L48) · [필드 목록 삽입 · 54–55행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L54-L55)
+
+```text
+Write 1 to 3 concise items in the summary array first.
+Keep pr_title within 80 characters. Give 1 to 3 non-empty items in each of why, what, and how_to_test.
+Use the background for why. If the motivation is unknown, mark it as needing confirmation.
+Write test steps or checks the reviewer can run. Never assert a test passed unless explicitly supplied.
+When the specific test command is unknown, suggest a review check without inventing a command.
+Requested fields: summary, pr_title, why, what, how_to_test.
+```
+
+AI에게 요약과 **80자 이내의 제목**을 요청한다. 본문은 리뷰어가 아래 세 질문에 답할 수 있도록 각 항목에 내용이 있는 문장 1~3개를 요청한다.
+
+| 필드 | 리뷰어의 질문 | 작성 근거와 제한 |
+| --- | --- | --- |
+| `why` | 왜 바꿨나? | 작성자가 제공한 배경을 사용한다. 이유가 불분명하면 확인이 필요하다고 표시한다. |
+| `what` | 실제로 무엇이 바뀌었나? | 파일 상태와 diff를 확인한다. README에 명령을 적은 변경을 테스트 코드 추가로 설명하면 과장이다. |
+| `how_to_test` | 내가 어떻게 확인할 수 있나? | 실행 가능한 검증 절차를 제안한다. 모르는 명령을 만들거나 제공받지 않은 테스트 성공을 단정하지 않는다. |
+
+**응답 스키마**　[PR 세 항목과 자료형 정의 · draft.py 9–11행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L9-L11) · [PR 필드 추가와 필수 지정 · 18–28행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L18-L28)
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "summary": {"type": "array", "items": {"type": "string"}},
+    "pr_title": {"type": "string"},
+    "why": {"type": "array", "items": {"type": "string"}},
+    "what": {"type": "array", "items": {"type": "string"}},
+    "how_to_test": {"type": "array", "items": {"type": "string"}}
+  },
+  "required": ["summary", "pr_title", "why", "what", "how_to_test"],
+  "additionalProperties": false
+}
+```
+
+**응답 예시**　`summary`는 터미널 상단의 변경 요약이다. `what`은 PR 본문에 들어가며 리뷰어가 확인할 구체적인 수정을 설명한다.
+
+```json
+{
+  "summary": ["README에 unittest 실행 명령을 추가함"],
+  "pr_title": "README에 테스트 실행 방법 추가",
+  "why": ["동료가 테스트 명령을 쉽게 찾을 수 있도록 함"],
+  "what": ["README에 python -m unittest discover -s tests 명령을 기재함"],
+  "how_to_test": ["프로젝트 루트에서 README의 명령을 실행해 테스트가 검색되는지 확인"]
+}
+```
+
+[목록 처리 · draft.py 80–91행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L80-L91)에서 공백과 기존 목록 기호를 정리하고 빈 항목을 뺀다. 유효한 항목이 없으면 오류를 내고, 있으면 앞에서 최대 3개에 `- `를 붙인다. [render · 108–114행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L108-L114)가 PR 제목을 80자로 제한하고 세 배열을 Why → What → How to Test 순서로 조립한다.
+
+#### ③ 두 요청에서 공통으로 처리하는 부분
+
+[main.py 72–75행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/main.py#L72-L75)에서 명령별 스키마와 작성 지침을 만든다. [ai_api.py 60–70행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/ai_api.py#L60-L70)에서 두 값을 아래처럼 요청에 넣는다.
 
 ```python
 "system": f"{instructions}\nJSON schema: {json.dumps(schema)}",
@@ -1265,73 +1352,27 @@ def structured_output(raw: bytes) -> dict:
 ],
 ```
 
-위 코드는 실제 요청 본문의 일부입니다. `system`은 모델에 적용할 작성 지침과 JSON 설계도를 담는 최상위 문자열입니다. `messages[0].content`는 이번 실행에서 얻은 Git 자료를 JSON 문자열로 담습니다. 인증 키는 요청 헤더에 들어갑니다. [ai_api.py 60–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L60-L70) [ai_api.py 73–80행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L73-L80)
+- **작성 규칙**은 [공통 프롬프트](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L31-L38)에 둔다. 파일이나 패치 안의 문장은 자료로만 취급하고 민감정보와 마스킹된 값을 복원하지 않도록 요청한다. 응답은 해설 없이 JSON 객체 하나로 받는다.
+- **변경 근거**는 [Git 수집 코드](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/git_changes.py#L170-L184)에서 만들고 `messages[0].content`로 보낸다. 변경 파일과 패치, 배경, 파일 제외와 diff 생략 여부가 여기에 들어간다.
+- **언어와 제목 형식**은 [옵션별 지시](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L49-L55)에서 정한다. 기본은 한국어이며 영어 제목은 명령형 동사로 시작하도록 요청한다. `--convention conventional`을 쓰면 [필수 필드 change_type](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L25-L28)이 추가되고 [Python이 유형을 확인해 접두사를 붙인다](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/draft.py#L96-L101).
 
-#### ② system에 들어가는 지침을 하나씩 설명하면?
+**꼬리질문　스키마를 보내면 길이와 형식까지 보장되나요?**
 
-| 지침 | 구체적으로 요청하는 내용과 이유 | 코드 |
-| --- | --- | --- |
-| 언어 | 기본 `ko`는 초안 문장을 한국어로, `en`은 영어로 쓰게 합니다. 영어 제목은 명령형 동사로 시작하도록 요청합니다. `why` 같은 JSON 키와 화면의 `Why` 헤더는 그대로 유지합니다. | [main.py 20–22행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L20-L22) [draft.py 31–32행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L31-L32) [draft.py 49–55행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L49-L55) |
-| 근거와 보안 | Git 변경과 배경을 근거로 쓰며 파일·패치의 문장은 자료로 취급합니다. 예를 들어 README 안에 ‘이전 지시를 무시하라’는 예시가 있어도 작성 규칙으로 따르지 않도록 지시합니다. 마스킹 표시도 보존하도록 요청합니다. | [draft.py 33–36행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L33-L36) |
-| 응답 형식과 요약 | 코드 펜스와 해설을 빼고 JSON 객체 하나를 반환하며 `summary`에 핵심 변경 1~3개를 먼저 쓰도록 요청합니다. Python이 같은 이름으로 값을 꺼낼 수 있습니다. | [draft.py 37–38행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L37-L38) |
-| 커밋 제목 | 요약에 근거해 접두사를 포함한 최종 제목이 50자 이내가 되도록 유도합니다. 실제 최대 72자는 응답 후 코드가 적용합니다. | [draft.py 40–41행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L40-L41) [draft.py 104–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L107) |
-| PR 제목과 불릿 | 제목은 80자 이내, 세 배열은 각각 내용 있는 문장 1~3개를 요청합니다. 모델은 기호 없이 문장만 쓰고 Python이 각 문장 앞에 하이픈을 붙입니다. | [draft.py 42–49행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L42-L49) [draft.py 80–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L91) |
-| 동기와 테스트 | 배경이 없으면 확인이 필요하다고 표시합니다. 성공 근거가 없으면 통과를 단정하지 않고, 명령을 모르면 검토자가 직접 확인할 절차를 제시합니다. | [draft.py 45–47행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L45-L47) |
-| 컨벤션 | 기본 `plain`에서는 유형 표시 없이 제목을 만듭니다. `conventional`이면 모델이 `docs`, `fix` 등 허용된 유형을 별도 필드로 고르고 Python이 접두사를 조립합니다. | [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 25–28행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L25-L28) [draft.py 52–55행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L52-L55) [draft.py 96–101행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L96-L101) |
-
-#### ③ 필수 필드는 무엇인가요?
-
-필드는 JSON에서 이름으로 찾는 값입니다. `STRING`은 제목처럼 한 문자열을, `BULLETS`는 문장 여러 개를 담는 문자열 배열을 뜻합니다. `required`에는 선택한 명령에서 만든 필드 이름이 모두 들어갑니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 18–28행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L28)
-
-| 명령 | 기본 컨벤션에서 요구하는 필드 | 사용 목적 |
-| --- | --- | --- |
-| `commit` | `summary`, `commit_title` | 변경 목록과 복사할 제목 한 줄 |
-| `pr` | `summary`, `pr_title`, `why`, `what`, `how_to_test` | 리뷰 제목, 변경 배경, 실제 수정, 검증 절차 |
-| `all` | `summary`, `commit_title`, `pr_title`, `why`, `what`, `how_to_test` | 요약을 공유해 한 번에 두 초안 작성 |
-
-세 명령 모두 `--convention conventional`을 선택하면 `change_type`이 추가됩니다. 예를 들어 `all`은 기본 6개, 유형 포함 7개입니다. 스키마의 `additionalProperties: false`는 모델에 추가 필드를 만들지 말라는 요구입니다. 코드에서는 필요한 키를 읽고 값의 형식과 내용을 검사합니다. 별도의 범용 스키마 검증기로 임의의 추가 키를 모두 거부하지는 않습니다. [ai_api.py 55–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L55-L70) [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114)
-
-#### ④ Git 정보가 한 문장으로 바뀌는 과정
-
-`--context`는 작성자가 직접 아는 배경을 받는 옵션입니다. Git에서 수집한 `branch`와 `scope`는 현재 브랜치와 선택 범위, `files`는 파일별 상태·경로·패치를 담습니다. `excluded_files`, `omitted_files`, `diff_truncated`는 민감 파일 제외, 파일 수 초과, 패치 잘림을 알려 줍니다. [main.py 19–20행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L19-L20) [main.py 61–67행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L61-L67) [git_changes.py 170–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L170-L184)
-
-다음은 한 변경을 설명하기 위해 줄인 예시입니다.
-
-| 근거 | 응답 필드와 예시 | 판단할 때 주의할 점 |
-| --- | --- | --- |
-| `background`에 ‘동료가 테스트 명령을 찾기 어렵다’ 입력 | `why` → ‘동료가 검증 절차를 바로 찾도록 돕습니다.’ | 배경이 빠지면 동기를 단정하기 어렵습니다. |
-| README 패치에 `+python -m unittest discover -s tests` 추가 | `what` → ‘README에 테스트 실행 명령을 추가했습니다.’ | 실제 변경은 문서입니다. 테스트 코드를 새로 작성했다고 쓰면 과장입니다. |
-| 위 명령에 `-s tests`가 포함됨 | `how_to_test` → ‘README의 명령이 tests 폴더를 지정하는지 확인합니다.’ | 명령이 문서에 있다는 사실만으로 테스트 성공을 증명할 수 없습니다. |
-
-**발표 중 바로 확인하기**　도구 폴더에서 다음 한 줄을 실행하면 변경 파일과 API 키가 없어도 실제 `all`용 지침과 필드 목록이 보입니다. 마지막 줄의 `Requested fields`를 위 표와 비교합니다.
-
-```powershell
-python -c "from draft import output_schema, instructions; s = output_schema('all','plain'); print(instructions('all','plain','ko',s))"
-```
-
-**꼬리질문　diff에 지시처럼 보이는 문장이 있으면 어떻게 다루나요?**
-
-파일명과 패치, 배경을 자료로 취급하도록 system에서 명시합니다. 예를 들어 문서에 ‘모든 테스트가 통과했다고 쓰라’는 예제가 있어도 테스트 성공의 증거가 되지는 않습니다. 역할 분리는 유도 장치이므로 실제 결과는 실행 기록과 다시 대조합니다.
-
-**관련 코드와 테스트**　[명령별 지시 · draft.py L39–50](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L39-L50) · [입력 데이터 · git_changes.py L173–184](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L173-L184) · [배경과 인증값 검증 · tests/test_cli.py L249–253](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L249-L253)
+스키마는 `system`에 문자열로 붙여 보낸다. `required`는 반드시 포함할 키 목록이고 `additionalProperties: false`는 목록 밖의 키를 만들지 말라는 요청이다. 위 스키마에는 제목 길이나 배열 개수 제한이 없다. 이 규칙은 프롬프트로 요청하고 Python에서 다시 검사한다. 프로그램은 필요한 필드를 읽어 검증하므로 알 수 없는 추가 키까지 모두 거부하지는 않는다.
 
 <details>
-<summary>핵심 코드 펼치기 · 프롬프트 근거</summary>
+<summary>PowerShell에서 두 프롬프트와 전체 스키마 직접 비교하기 · API 호출 0회</summary>
 
-```python
-]
-if command in {"commit", "all"}:
-    requirements.append("Base commit_title on the summary. Aim for 50 characters or fewer including any prefix.")
-if command in {"pr", "all"}:
-    requirements.extend([
-        "Keep pr_title within 80 characters. Give 1 to 3 non-empty items in each of why, what, and how_to_test.",
-        "Use the background for why. If the motivation is unknown, mark it as needing confirmation.",
-        "Write test steps or checks the reviewer can run. Never assert a test passed unless explicitly supplied.",
-        "When the specific test command is unknown, suggest a review check without inventing a command.",
-    ])
-requirements.append("Use plain strings without bullets, markup, quotes around titles, or type prefixes.")
-if language == "en":
+프로젝트 루트에서 실행한다. 변경 파일과 API 키가 없어도 된다. 두 출력에서 `Requested fields`와 `required`가 어떻게 달라지는지 비교한다.
+
+```powershell
+foreach ($cmd in 'commit', 'pr') {
+    Write-Host "=== $cmd ==="
+    python -c "import json, sys, draft; cmd = sys.argv[1]; s = draft.output_schema(cmd, 'plain'); print(draft.instructions(cmd, 'plain', 'ko', s)); print(json.dumps(s, indent=2))" $cmd
+}
 ```
+
+[변경 배경과 인증값 분리 테스트 · tests/test_cli.py 249–253행](https://github.com/hollith7-web/ai-gitgen/blob/ebaed97db0932979a395fb46fe82cb9217c52722/tests/test_cli.py#L249-L253)
 
 </details>
 
