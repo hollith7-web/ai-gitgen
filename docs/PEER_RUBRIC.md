@@ -1032,9 +1032,132 @@ return structured_output(raw)
 
 **0.2는 어디서 정하나요?** [main.py 17행](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L17)의 `type=float, default=0.2`가 기본 설정이다. `--temperature 0.3`을 주면 그 실행에서만 0.3을 쓴다. [0~1 범위 검사](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L37-L38) → [요청 함수에 전달](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L74-L75) → [JSON의 temperature 필드](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L64) 순으로 확인한다.
 
-**예를 들어** 같은 README 변경을 ‘테스트 실행 명령 추가’ 또는 ‘동료 검증을 위한 테스트 절차 문서화’로 표현할 수 있습니다. 두 문장은 개념을 설명하기 위한 예시입니다. 긴 쪽이 꼭 고온에서 나온다고 예측할 수는 없습니다.
+#### 같은 변경을 온도만 바꿔 여섯 번 요청한 결과
 
-**검증할 때**는 같은 diff·배경·모델·상한 800을 유지하고 각각 `--temperature 0.2`와 `--temperature 0.8`을 적용합니다. 먼저 미리보기에서 값이 달라지는지 확인합니다. 실제 생성 결과가 있다면 동사와 강조한 대상이 얼마나 바뀌는지, 사실관계가 유지되는지 따로 봅니다. 이 프로그램은 온도를 요청에 전달하고 모델이 표현을 선택합니다. 출력 단계의 `render`에는 온도 인수가 없으므로 두 조건의 제목 상한과 절 순서는 같습니다. [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) [main.py 87–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L87-L88) [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114)
+**이번에는 1.0의 제목이 더 짧았고, 0.2의 초안에는 원문에서 확인하기 어려운 설명이 들어갔다.** 두 온도 모두 같은 설정으로 세 번 반복했을 때 출력이 같았다. 이번 기록만으로 높은 온도에서 다양성이 늘었다고 결론 내릴 수 없다.
+
+2026-12-16에 Codyssey로 `claude-sonnet-4`를 호출했다. 임시 저장소의 main 브랜치에서 아래 두 줄짜리 README.md를 신규 파일로 스테이징했다. 배경은 “동료가 테스트 명령을 찾기 쉽게 README에 추가함”, 명령은 `all`, 범위는 `staged`, 출력 상한은 800토큰으로 고정했다. 0.2와 1.0을 번갈아 세 쌍 요청했고 여섯 번 모두 정상 종료했다.
+
+```diff
++# 테스트
++python -m unittest discover -s tests
+```
+
+| 온도 | 커밋 제목 | PR 제목 | Why / What / How to Test 불릿 수 | 서로 다른 CLI 출력 수 |
+| --- | --- | --- | --- | --- |
+| 0.2 | README 추가: 테스트 실행 방법 문서화 (24자) | README 추가: 프로젝트 개요 및 테스트 명령어 안내 (31자) | 2 / 3 / 3 | 1종 / 3회 |
+| 1.0 | README에 테스트 명령어 추가 (18자) | README에 테스트 실행 방법 추가 (20자) | 1 / 2 / 3 | 1종 / 3회 |
+
+- **근거 확인**　0.2는 제목에 ‘프로젝트 개요’를 넣고 Why에서 ‘프로젝트 구조’를 언급했다. 실제로 추가한 것은 제목과 명령 한 줄이다. 1.0의 ‘README에 테스트 명령어 추가’가 이번 변경을 더 정확히 요약한다.
+- **길이와 형식**　0.2는 총 8개, 1.0은 6개 불릿을 썼다. 두 결과 모두 세 절이 있고 각 절의 항목이 1~3개다. 제목 글자 수는 공백과 기호를 포함하며 응답 토큰 수와 다르다.
+- **반복성**　같은 온도의 CLI 출력 전체를 문자열로 대조했다. 동일한 결과가 반복된 이유나 서비스 내부 캐시 사용 여부는 이 기록으로 확인할 수 없다. 한 가지 diff에 대한 관측이므로 어느 설정이 항상 더 정확하거나 짧다고 일반화하지 않는다.
+
+<details>
+<summary>온도 0.2 · 3회 모두 동일한 CLI 출력 펼치기</summary>
+
+```text
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (staged)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
+
+--- 변경 요약 ---
+- README.md 파일 신규 생성으로 프로젝트 개요 및 테스트 실행 방법 문서화
+- unittest discover를 이용한 테스트 명령어를 README에 명시하여 개발자 온보딩 개선
+
+--- Commit Message ---
+README 추가: 테스트 실행 방법 문서화
+
+--- PR Title ---
+README 추가: 프로젝트 개요 및 테스트 명령어 안내
+
+--- PR Body ---
+## Why
+- 동료가 테스트 명령을 찾기 쉽게 하기 위해 README에 명시하여 개발자 경험 개선
+- 새로운 기여자가 프로젝트 구조와 테스트 방법을 빠르게 파악할 수 있도록 지원
+
+## What
+- README.md 파일 신규 생성
+- 프로젝트 제목 '테스트' 추가
+- unittest discover 명령어를 이용한 테스트 실행 방법 문서화
+
+## How to Test
+- README.md 파일이 프로젝트 루트에 정상적으로 생성되었는지 확인
+- 문서에 기재된 'python -m unittest discover -s tests' 명령어를 실행하여 테스트가 정상 작동하는지 검증
+- README 내용이 명확하고 오타가 없는지 검토
+----------------------
+[INFO] AI API 요청 시도: 1회
+```
+
+</details>
+
+<details>
+<summary>온도 1.0 · 3회 모두 동일한 CLI 출력 펼치기</summary>
+
+```text
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (staged)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
+
+--- 변경 요약 ---
+- 새로운 README.md 파일 생성
+- 테스트 실행 명령어 문서화
+
+--- Commit Message ---
+README에 테스트 명령어 추가
+
+--- PR Title ---
+README에 테스트 실행 방법 추가
+
+--- PR Body ---
+## Why
+- 팀원들이 테스트 명령을 쉽게 찾고 실행할 수 있도록 하기 위함
+
+## What
+- README.md 파일 신규 생성
+- unittest discover를 이용한 테스트 실행 명령어 문서화
+
+## How to Test
+- README.md 파일이 프로젝트 루트에 존재하는지 확인
+- 문서에 기재된 명령어(python -m unittest discover -s tests)를 실행하여 테스트 검색 및 실행 가능 여부 확인
+- README 내용이 현재 테스트 구조와 일치하는지 검토
+----------------------
+[INFO] AI API 요청 시도: 1회
+```
+
+</details>
+
+**직접 비교할 때**　아래 명령은 현재 저장소의 스테이징된 내용을 실제로 전송한다. 위 예시를 재현하려면 같은 두 줄만 추가한 별도 테스트 저장소에서 실행한다. 먼저 각 명령 끝에 `--preview`를 붙여 전송 범위를 확인한다. 실제 실행은 두 명령 한 쌍당 최대 2회 사용량이 발생한다.
+
+```powershell
+$cli = (Resolve-Path .\main.py).Path  # 도구 폴더에서 먼저 실행
+# 비교 대상 저장소 루트로 이동한 후 아래 두 줄 실행
+python $cli all --scope staged --model claude-sonnet-4 --max-tokens 800 --context "동료가 테스트 명령을 찾기 쉽게 README에 추가함" --temperature 0.2
+python $cli all --scope staged --model claude-sonnet-4 --max-tokens 800 --context "동료가 테스트 명령을 찾기 쉽게 README에 추가함" --temperature 1.0
+```
+
+#### 온도가 다음 토큰 선택에 작용하는 원리
+
+토큰은 모델이 한 번에 선택하는 텍스트 조각이다. 단어 일부, 공백, 기호도 토큰이 될 수 있다. 모델은 앞에서 생성한 내용까지 읽고 다음 후보마다 점수를 매긴다. 일반적인 온도 샘플링은 점수를 온도 T로 나눈 뒤 softmax로 합이 1인 확률로 바꾼다. **T가 양수이면 후보 순위는 그대로지만 상위 후보에 확률이 모이는 정도가 달라진다.** 선택된 토큰이 다음 단계의 입력에 들어가므로 첫 표현의 차이가 문장 전체로 이어질 수 있다.
+
+아래는 원리 설명을 위해 후보가 세 개뿐이라고 가정한 계산이다. 위 Sonnet 응답에서 추출한 확률이 아니다. T=1의 확률을 각각 p라고 하면 새 확률은 각 `p^(1/T)`를 세 값의 합으로 나눈 값이다.
+
+| 온도 | 후보 A | 후보 B | 후보 C |
+| --- | ---: | ---: | ---: |
+| 1.0 | 50.00% | 30.00% | 20.00% |
+| 0.5 | 65.79% | 23.68% | 10.53% |
+| 0.2 | 91.91% | 7.15% | 0.94% |
+
+0.2에서는 A와 B의 확률 비가 (5/3)의 5제곱인 약 12.86배가 된다. 1.0에서도 A가 여전히 가장 유력하다. 0에서는 나눗셈 공식을 적용할 수 없으며 일반적으로 최고 점수 후보를 고르는 방식으로 이해한다. [Anthropic의 온도 설명](https://platform.claude.com/docs/en/about-claude/glossary#temperature)에서도 0일 때 동일 출력이 보장되지 않는다고 안내한다.
+
+**왜 기본값을 0.2로 두었나요?** 커밋과 PR은 팀원이 반복해서 읽으므로 익숙한 표현을 우선하되 다른 표현이 선택될 여지도 남겼다. 0.2는 이 목표에 맞춰 정한 시작값이다. 최적값을 찾으려면 여러 종류의 diff에서 근거 없는 설명 수, 빠진 변경 수, 사람이 수정한 문장 수를 함께 비교해야 한다.
+
+이 프로그램은 온도를 요청에 전달하고 모델이 표현을 선택합니다. 출력 단계의 `render`에는 온도 인수가 없으므로 두 조건의 제목 상한과 절 순서는 같습니다. [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) [main.py 87–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L87-L88) [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114)
 
 **꼬리질문　온도를 0으로 두면 테스트 결과를 지어내는 문제도 해결되나요?**
 

@@ -176,6 +176,8 @@ python -X utf8 main.py all --model claude-sonnet-4 --temperature 0.2 --max-token
 | `--max-files` / `--max-lines` | 모드별 기본 상한보다 작은 값으로 입력을 제한한다. |
 | `--preview` | 인증 헤더 없이 요청 본문 JSON을 보여주고 종료한다. |
 
+**[온도 0.2와 1.0의 실제 Sonnet 응답 비교](docs/PEER_RUBRIC.md#q3-1)**　같은 README 변경을 각 3회 요청했다. 0.2는 “README 추가: 테스트 실행 방법 문서화”, 1.0은 “README에 테스트 명령어 추가”를 반환했다. 조건별로 3회 모두 같은 출력이었다. 이번에는 높은 온도에서 제목이 더 짧았고, 낮은 온도의 PR 제목에는 원문에 없는 ‘프로젝트 개요’가 들어갔다. 온도로 길이나 사실성을 보장할 수 없다.
+
 과제 예시에 나온 `-model`, `-temperature`, `-max-tokens`, `-safe-mode`도 지원한다.
 
 ## 구현과 설계
