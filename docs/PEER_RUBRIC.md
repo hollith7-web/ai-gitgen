@@ -4,7 +4,59 @@
 
 **발표자 PC의 프로젝트 폴더**는 `C:\Users\Adohi\Documents\Codex\2026-12-08\new-chat-3\outputs\ai-gitgen`이다.
 
-**발표할 때는 PowerShell에 아래 두 줄을 붙여 넣는다.** 1-1부터 시작해 결과를 설명한 뒤 Enter를 누르면 다음 문항으로 넘어간다. 2-4에서는 오류 15개를 한 사례씩 Enter로 넘긴다. 4-2까지 총 9개 시연이 끝나면 PowerShell로 돌아온다.
+<a id="direct-run"></a>
+
+### 데모 없이 직접 실행해 달라고 하면
+
+**프로젝트 루트에서 파일을 수정한 뒤 `python main.py all`을 실행한다.** 평가자가 지정한 변경이 있으면 그 파일을 저장하고 ②의 새 파일 생성은 건너뛴다. 커밋하기 전에 진행한다.
+
+**① PowerShell에서 현재 상태 확인**
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\Adohi\Documents\Codex\2026-12-08\new-chat-3\outputs\ai-gitgen'
+git status --short
+```
+
+출력이 비어 있으면 현재 변경이 없다. 이때 `python main.py pr`을 먼저 실행하면 변경 없음 안내와 API 요청 0회를 보여 줄 수 있다. 이미 변경이 있다면 기존 파일을 보존하고 전송할 범위를 먼저 확인한다.
+
+**② 변경이 없다면 테스트 실행 안내 파일 하나 만들기**
+
+```powershell
+New-Item -ItemType File -Path .\review-check.md -Value "## 테스트 실행`npython -m unittest discover -s tests"
+git status --short
+python main.py all --preview
+```
+
+`?? review-check.md`는 Git이 아직 추적하지 않는 새 파일이다. 기본 범위에서는 [새 파일도 직접 읽기](https://github.com/hollith7-web/ai-gitgen/blob/f3c8a50/git_changes.py#L123-L132) 때문에 `git add`가 필요 없다. 미리보기에서 파일명과 추가한 문장을 확인한다. 여기까지 외부 호출은 없다. 같은 이름의 파일이 이미 있으면 덮어쓰지 말고 다른 이름을 사용한다.
+
+**③ 미리보기에서 보내도 되는 변경만 확인한 뒤 실제 생성**
+
+```powershell
+python main.py all --context "동료가 테스트 실행 명령을 쉽게 찾도록 안내 파일을 추가함"
+```
+
+실제 Sonnet에 한 번 요청하므로 API 사용량이 발생한다. 변경 요약, Commit Message, PR Title, PR Body의 Why·What·How to Test를 순서대로 보여 준다. 평가자가 현장에서 문구를 바꾸면 파일을 저장하고 다시 미리보기부터 진행한다.
+
+| 요청 | 실행 명령 | 외부 요청 |
+| --- | --- | --- |
+| 커밋 제목만 | `python main.py commit` | 1회 |
+| PR 제목과 본문만 | `python main.py pr` | 1회 |
+| 두 초안을 한 번에 | `python main.py all` | 1회 |
+
+세 명령 중 필요한 것만 실행한다. 이 도구는 파일을 커밋하거나 PR을 게시하지 않는다. 마치면 이번에 직접 만든 연습 파일만 탐색기에서 지우고 `git status --short`로 처음 상태와 비교한다.
+
+**키가 없다고 나올 때**　발표자 PC에는 사용자 환경변수가 등록되어 있다. 현재 창에서만 인식하지 못하면 아래 명령으로 다시 읽는다. 키 값은 출력하지 않는다.
+
+```powershell
+$env:AI_API_KEY = [Environment]::GetEnvironmentVariable('AI_API_KEY', 'User')
+[bool]$env:AI_API_KEY
+```
+
+`True`는 값이 있다는 의미다. 키 유효성은 실제 요청에서 확인한다.
+
+### 문항별 데모로 발표할 때
+
+**문항 순서대로 시연할 때는 PowerShell에 아래 두 줄을 붙여 넣는다.** 1-1부터 시작해 결과를 설명한 뒤 Enter를 누르면 다음 문항으로 넘어간다. 2-4에서는 오류 15개를 한 사례씩 Enter로 넘긴다. 4-2까지 총 9개 시연이 끝나면 PowerShell로 돌아온다.
 
 ```powershell
 Set-Location -LiteralPath 'C:\Users\Adohi\Documents\Codex\2026-12-08\new-chat-3\outputs\ai-gitgen'
@@ -100,15 +152,17 @@ python $gitgen all --preview
 
 `git status --short`에 아무것도 나오지 않으면 커밋 전 변경이 없는 상태다. 파일을 수정하고 저장한 뒤 다시 확인한다. 미리보기에서 선택한 파일과 diff, 민감정보 마스킹을 확인한다. 이 단계까지 외부 요청은 0회다.
 
-실제 생성에는 Codyssey API 사용량이 발생할 수 있다. 아래 첫 줄을 실행하고 입력창에 키를 붙여 넣는다. 두 번째 줄의 변경 이유는 실제 작업에 맞게 바꾼다.
+실제 생성에는 Codyssey API 사용량이 발생할 수 있다. 현재 창에 키가 없을 때만 등록된 사용자 환경변수를 읽는다. 미등록 PC에서는 숨김 입력창에 키를 입력한다. 변경 이유는 실제 작업에 맞게 바꾼다.
 
 ```powershell
-$env:AI_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Codyssey API Key' -AsSecureString)).Password
+if (-not $env:AI_API_KEY) { $env:AI_API_KEY = [Environment]::GetEnvironmentVariable('AI_API_KEY', 'User') }
+if (-not $env:AI_API_KEY) {
+    $env:AI_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Codyssey API Key' -AsSecureString)).Password
+}
 python $gitgen all --context '동료가 테스트 명령을 쉽게 찾도록 README에 실행 예시를 추가함'
-Remove-Item Env:AI_API_KEY
 ```
 
-`all`은 한 번의 요청으로 커밋 제목과 PR을 함께 만든다. 하나만 필요하면 두 번째 줄에서 `all`을 `commit` 또는 `pr`로 바꾼다. 스테이징한 변경만 설명하려면 미리보기와 생성 명령 양쪽에 `--scope staged`를 붙인다. 출력의 `Commit Message`, `PR Title`, `PR Body`를 실제 변경과 대조하고 각 작성란에 복사한다. 마지막 줄은 현재 창에서 키를 지운다.
+`all`은 한 번의 요청으로 커밋 제목과 PR을 함께 만든다. 하나만 필요하면 생성 명령에서 `all`을 `commit` 또는 `pr`로 바꾼다. 스테이징한 변경만 설명하려면 미리보기와 생성 명령 양쪽에 `--scope staged`를 붙인다. 출력의 `Commit Message`, `PR Title`, `PR Body`를 실제 변경과 대조하고 각 작성란에 복사한다.
 
 ## 답변서 활용과 자동 테스트
 
