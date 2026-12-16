@@ -702,6 +702,26 @@ def output_schema(command: str, convention: str) -> dict:
 
 ### 2-3. 모델·온도·토큰을 왜 CLI 옵션으로 노출했나요?
 
+**기본값을 보여 달라고 하면** `main.py`의 `parser()`에서 아래 세 줄을 연다. 각 줄의 `default=`가 옵션을 생략했을 때 적용되는 값이다. `help=`는 도움말에 표시하는 설명이다.
+
+| 옵션 | 기본값을 정하는 코드 | 한 번만 바꾸는 예 | 요청 본문 |
+| --- | --- | --- | --- |
+| 모델 | [main.py 16행](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L16) · `default="claude-sonnet-4"` | `--model` 뒤에 사용 가능한 모델 ID 지정 | [model](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L63) |
+| 온도 | [main.py 17행](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L17) · `default=0.2` | `--temperature 0.3` | [temperature](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L64) |
+| 출력 상한 | [main.py 18행](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L18) · `default=800` | `--max-tokens 1200` | [max_tokens](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L65) |
+
+저장소 루트에서 다음 두 줄을 실행하면 기본 설정과 변경한 설정을 차례로 확인할 수 있다. Git 변경과 API 키가 없어도 되며 요청은 0회다.
+
+```powershell
+python -c "from main import parser; a = parser().parse_args(['all']); print(a.model, a.temperature, a.max_tokens)"
+python -c "from main import parser; a = parser().parse_args(['all','--temperature','0.3','--max-tokens','1200']); print(a.model, a.temperature, a.max_tokens)"
+```
+
+```text
+claude-sonnet-4 0.2 800
+claude-sonnet-4 0.3 1200
+```
+
 **답변 예시**　“설정을 명령에 남기면 동료가 같은 Git 입력과 생성 조건으로 실험을 다시 할 수 있습니다. 소스를 편집하지 않아도 한 변수씩 바꿔 어떤 차이가 생기는지 관찰할 수 있습니다.”
 
 기본값은 `claude-sonnet-4`, 온도 0.2, 출력 상한 800이다. 재현 기록에는 명령 외에 입력 diff, 변경 배경, 언어, 컨벤션도 함께 남긴다. 같은 옵션으로도 모델의 문장은 달라질 수 있으므로 비교할 때는 글자 단위 일치보다 제목 상한 준수, 핵심 변경의 포함, 테스트 절차의 정확성을 본다. 옵션 허용 범위는 요청 전에 검사한다. [옵션과 기본값](../main.py) · [실행 결과에 기록한 설정](../README.md#실제-codyssey-실행-결과)
@@ -801,6 +821,8 @@ return structured_output(raw)
 
 ### 3-1. temperature를 높이거나 낮추면 무엇이 달라지나요?
 
+**0.2는 어디서 정하나요?** [main.py 17행](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L17)의 `type=float, default=0.2`가 기본 설정이다. `--temperature 0.3`을 주면 그 실행에서만 0.3을 쓴다. [0~1 범위 검사](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L37-L38) → [요청 함수에 전달](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L74-L75) → [JSON의 temperature 필드](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L64) 순으로 확인한다.
+
 **답변 예시**　“온도는 다음 토큰을 선택할 때 후보 사이의 확률 차이에 영향을 줍니다. 낮추면 가능성이 높은 표현이 반복되는 경향이 있고, 높이면 덜 흔한 표현도 선택될 수 있습니다. 커밋·PR은 같은 변경을 일관되게 설명하는 편이 유리해 기본값을 0.2로 뒀습니다.”
 
 예를 들어 같은 변경을 ‘검증 명령 추가’와 ‘리뷰어가 실행할 확인 절차 문서화’처럼 다르게 쓸 수 있다. 두 문구는 개념 설명용 예시다. 온도만으로 어느 문장이 나올지, 파일명이 포함될지, 설명이 사실일지를 보장할 수 없다. 정확도는 diff와 대조하고 표현의 변동성은 1-6에서 설명한 통제 조건으로 관찰한다.
@@ -825,6 +847,19 @@ cli.add_argument("-max-tokens", "--max-tokens", type=int, default=800, help="출
 <a id="q3-2"></a>
 
 ### 3-2. max_tokens는 결과물에 어떤 영향을 주며 기본값은 어떻게 정했나요?
+
+**800을 정하는 곳은 [main.py 18행의 parser()](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L18)이다.** 평가 때는 아래 줄의 `default=800`을 먼저 짚는다.
+
+```python
+cli.add_argument("-max-tokens", "--max-tokens", type=int, default=800, help="출력 토큰 상한 (기본: 800)")
+```
+
+1. **입력**　`python main.py pr`처럼 옵션을 생략하면 800을 쓴다. `--max-tokens 1200`을 붙이면 그 실행에만 1200을 쓴다. Python의 `argparse`가 옵션 이름의 하이픈을 밑줄로 바꿔 `args.max_tokens`에 저장한다. [인자 해석](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L31-L33)
+2. **검사**　이 도구는 정수 16~4096을 허용한다. 범위를 벗어나면 Git 수집 전에 종료 코드 2로 중단한다. [범위 검사](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L39-L40)
+3. **전송**　`request_payload(max_tokens=args.max_tokens, …)`로 넘긴 값이 요청 JSON의 `"max_tokens"`에 들어간다. [함수 호출](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L74-L75) · [요청 본문](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L60-L70)
+4. **응답**　서버가 `stop_reason="max_tokens"`를 보내면 잘린 초안의 출력을 중단하고 상한을 늘리도록 안내한다. [응답 검사](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L38-L46)
+
+**데모에서 64도 나오는 이유**　1-6은 비교를 위해 64와 800을 각각 명시한다. 기본값 자체는 [2-3의 옵션 생략 실험](#q2-3)으로 확인한다. [로컬 비교값](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/demo.py#L84-L89) · [실시간 비교값](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/demo.py#L115-L119)
 
 **답변 예시**　“`max_tokens`는 모델이 한 응답에 생성할 수 있는 토큰 수의 상한입니다. `all`은 요약·제목 두 개·PR 본문·JSON 구문까지 한 응답에 넣으므로 짧은 커밋 제목만 고려해 상한을 잡으면 중간에서 끊길 수 있습니다. 기본값 800으로 실서비스에서 전체 초안을 받았습니다.”
 
