@@ -2,10 +2,14 @@
 
 평가표의 순서에 맞춰 실행 7문항, 설계 4문항, AI 활용 4문항, 검토와 팀 적용 3문항을 정리했다. 마지막은 보너스 크레딧의 판단 자료다. 각 문항의 **답변 예시**는 발표할 때 쓸 수 있는 말이고, 이어지는 설명은 평가자가 답을 검증하거나 추가 질문을 할 때 쓸 근거다.
 
+**PowerShell 시연**　저장소 루트에서 `.\demo.ps1 1-3`처럼 번호를 지정한다. 전체 진행은 `.\demo.ps1 -Pause`를 사용한다. 스크립트 실행이 제한된 경우 `python demo.py 1-3`도 같은 시연을 실행한다. 임시 Git 저장소와 로컬 모의 응답을 사용한다. [문항별 실행표와 실시간 생성](../README.md#powershell-문항별-시연)
+
+**자동 테스트**　아래 명령에서 `-m unittest`는 테스트 도구를 실행하고 `discover -s tests`는 tests 폴더를 탐색한다. `-k missing_api_key`를 덧붙이면 키 누락 검사만 고른다. 테스트 이름까지 보려면 끝에 `-v`를, 한글이 깨지면 python 다음에 `-X utf8`을 넣는다.
+
 저장소 루트에서 다음 명령을 실행하면 임시 Git 저장소와 로컬 HTTP 서버를 사용해 평가 준비를 할 수 있다. 마지막에 `Ran 18 tests`와 `OK`를 확인한다. 테스트가 모델 응답을 고정해서 쓰는 경우, 검증 대상은 프로그램의 동작이다. 실제 모델이 작성한 문장은 별도로 기록해 두었다. [실제 생성 결과](../README.md#실제-codyssey-실행-결과) · [전체 테스트 코드](../tests/test_cli.py)
 
 ```sh
-python -X utf8 -m unittest discover -s tests -v
+python -m unittest discover -s tests
 ```
 
 각 문항의 **코드 바로가기**를 누르면 제출 커밋의 해당 줄이 강조된다. **핵심 코드 펼치기**에서 첫 번째 링크의 코드를 바로 읽을 수도 있다.
@@ -21,6 +25,10 @@ python -X utf8 -m unittest discover -s tests -v
 
 ### 1-1. 프로젝트 루트에서 커밋 메시지 생성 명령을 실행하면 어디에 무엇이 출력되나요?
 
+```powershell
+.\demo.ps1 1-1
+```
+
 **답변 예시**　“변경이 있는 Git 저장소의 루트에서 `commit`을 실행합니다. 먼저 어떤 파일을 선택했는지 확인하고, 성공하면 터미널의 `--- Commit Message ---` 바로 아래 한 줄을 커밋 제목으로 복사합니다. 실제 제출에 사용한 제목은 `docs: add reviewer quick-check guide to README`였습니다.”
 
 도구 자체의 저장소에서 실행할 명령은 `python -X utf8 main.py commit`이다. 다른 저장소의 변경을 설명할 때는 그 저장소 루트에서 도구의 `main.py`를 절대 경로로 지정한다. 일반 실행은 전송 가능한 변경과 유효한 `AI_API_KEY`가 필요하다. `--scope staged`를 주면 다음 커밋에 넣을 변경만 선택한다. 생성기는 변경 요약과 커밋 제목을 출력한 뒤 종료하며 커밋 생성은 사용자가 맡는다.
@@ -28,7 +36,7 @@ python -X utf8 -m unittest discover -s tests -v
 **평가 포인트**　`--preview`는 요청 본문을 보여준다. 실제 커밋 제목 출력은 실호출 기록 또는 아래 단독 명령 테스트에서 확인한다. 이 테스트는 커밋과 PR 각각에 대해 로컬 서버가 받은 요청 수도 확인한다. [CLI 진입점](../main.py) · [실제 제목과 적용 커밋](../README.md#1-이전-미션에-적용한-실제-pr)
 
 ```sh
-python -X utf8 -m unittest discover -s tests -k commit_and_pr_each -v
+python -m unittest discover -s tests -k commit_and_pr_each
 ```
 
 **꼬리질문　스테이징한 뒤 파일을 다시 수정했다면 어느 버전을 설명하나요?**
@@ -52,6 +60,10 @@ if command in {"commit", "all"}:
 <a id="q1-2"></a>
 
 ### 1-2. PR 생성 명령은 제목과 본문 초안을 어떻게 표시하나요?
+
+```powershell
+.\demo.ps1 1-2
+```
 
 **답변 예시**　“`python -X utf8 main.py pr`을 실행하면 `--- PR Title ---` 아래에 한 줄 제목이, `--- PR Body ---` 아래에 Markdown 본문이 나옵니다. GitHub의 제목 칸과 본문 칸에 각각 복사할 수 있습니다.”
 
@@ -83,12 +95,16 @@ return "\n\n".join(sections) + "\n----------------------", long_commit
 
 ### 1-3. API 키를 설정하지 않으면 어떤 오류가 나고 어떻게 종료되나요?
 
+```powershell
+.\demo.ps1 1-3
+```
+
 **답변 예시**　“전송 가능한 변경이 있는 상태에서 일반 생성 명령을 실행하면 `[ERROR] AI_API_KEY 환경변수가 설정되지 않았습니다.`라는 안내가 나오고 종료 코드 1을 반환합니다. 인증 헤더를 만들기 전에 중단하므로 요청 시도는 0회입니다.”
 
 재현할 때는 Git 루트, 선택된 변경, 일반 생성 모드라는 세 조건이 필요하다. 깨끗한 저장소나 미리보기에서는 키가 필요 없기 때문이다. 아래 테스트는 임시 파일을 만들고 해당 실행에만 키를 비워 둔다. 사용자의 키를 화면에 표시하거나 터미널 설정을 바꿀 필요가 없다. 평가자는 오류 문구, 종료 코드, 요청 0회를 함께 본다. [키 설정 방법](../README.md#codyssey-키-설정과-명령)
 
 ```sh
-python -X utf8 -m unittest discover -s tests -k missing_api_key -v
+python -m unittest discover -s tests -k missing_api_key
 ```
 
 **꼬리질문　키를 지웠는데 오류가 나오지 않는다면 무엇부터 확인하나요?**
@@ -116,6 +132,10 @@ if not api_key.isascii() or any(not 33 <= ord(char) <= 126 for char in api_key):
 <a id="q1-4"></a>
 
 ### 1-4. Git 변경이 없을 때도 모델을 호출하나요?
+
+```powershell
+.\demo.ps1 1-4
+```
 
 **답변 예시**　“선택한 범위의 파일이 0개면 `[INFO] 선택한 범위에 변경 사항이 없습니다.`를 출력하고 종료 코드 0으로 끝납니다. 정상적인 빈 입력이므로 요약이나 인증 검사를 진행할 이유가 없습니다.”
 
@@ -145,6 +165,10 @@ if not selected:
 <a id="q1-5"></a>
 
 ### 1-5. PR 본문에 세 섹션과 최소 한 개의 불릿을 어떻게 보장하나요?
+
+```powershell
+.\demo.ps1 1-5
+```
 
 **답변 예시**　“모델에는 `why`, `what`, `how_to_test`를 문자열 배열로 요청합니다. Python은 각 배열에 내용이 있는지 확인해 `## Why`, `## What`, `## How to Test` 순서대로 출력합니다. 공백과 목록 기호만 남으면 해당 절의 오류를 표시합니다.”
 
@@ -176,6 +200,10 @@ return "\n".join(items[:3])
 <a id="q1-6"></a>
 
 ### 1-6. temperature 또는 max_tokens를 바꿔 출력 길이와 디테일 차이를 어떻게 재현하나요?
+
+```powershell
+.\demo.ps1 1-6
+```
 
 **답변 예시**　“같은 스테이징 diff·모델·언어·프롬프트를 유지하고 한 번에 옵션 하나만 바꿉니다. 옵션이 요청에 반영된 사실은 미리보기로 확인하고, 실제 문장 차이는 생성된 두 결과에서 비교합니다. 온도를 높였다고 반드시 길어지거나 토큰 상한을 늘렸다고 반드시 자세해지지는 않습니다.”
 
@@ -217,12 +245,16 @@ def request_payload(*, model: str, temperature: float, max_tokens: int, instruct
 
 ### 1-7. 커밋과 PR의 길이·형식 규칙을 어떤 값으로 검사하나요?
 
+```powershell
+.\demo.ps1 1-7
+```
+
 **답변 예시**　“커밋 제목은 한 줄이고 50자 이내를 권장합니다. 51~72자는 안내와 함께 허용하고 72자를 넘으면 줄입니다. PR 제목은 한 줄 최대 80자입니다. 접두사와 말줄임표도 길이 계산에 포함하고, PR 각 절은 내용 있는 불릿 1~3개를 출력합니다.”
 
 테스트는 100자가 넘는 입력, 중복될 수 있는 `fix:` 접두사, 줄바꿈, 기존 불릿 기호를 함께 넣는다. 결과 길이 72·80, 각 제목의 접두사와 말줄임표, 헤더와 불릿을 검사한다. 같은 테스트에서 `Why`를 공백과 기호만 있는 배열로 바꿔 거부되는지도 확인한다. 제목이 잘렸다면 핵심 대상이나 동사가 남았는지는 작성자가 읽고 판단한다. [출력 규칙](../README.md#출력-규칙)
 
 ```sh
-python -X utf8 -m unittest discover -s tests -k render_enforces_titles -v
+python -m unittest discover -s tests -k render_enforces_titles
 ```
 
 **꼬리질문　fix: 접두사가 있으면 본문은 몇 자까지 들어가나요?**
@@ -340,6 +372,10 @@ if not 1 <= max_files <= files_limit or not 1 <= max_lines <= lines_limit:
 <a id="q2-4"></a>
 
 ### 2-4. 키 누락, 인증 실패, 네트워크 오류를 어떻게 구분하고 왜 그렇게 했나요?
+
+```powershell
+.\demo.ps1 2-4
+```
 
 **답변 예시**　“사용자가 다음에 취할 조치가 다르기 때문입니다. 키가 없으면 전송 전에 종료하고, 서버가 401을 반환하면 키 유효성을 안내합니다. 429는 사용 한도나 빈도, 연결 오류와 타임아웃은 통신 문제로 표시합니다.”
 
@@ -530,6 +566,10 @@ return 0
 <a id="q4-2"></a>
 
 ### 4-2. 어떤 민감정보가 git diff에 섞이며 어떻게 방지하나요?
+
+```powershell
+.\demo.ps1 4-2
+```
 
 **답변 예시**　“새 설정 파일에 키가 추가된 줄뿐 아니라 기존 비밀번호를 지운 줄도 diff에 남습니다. 자격 증명 경로는 먼저 제외하고, 패치에 포함된 알려진 키·비밀번호 형태는 마스킹합니다. 기본 안전 모드는 이메일과 한국 휴대전화 형태도 가립니다.”
 
