@@ -1,8 +1,64 @@
 # 동료평가 문항별 답변과 시연 가이드
 
+## 처음 실행하는 방법 · Windows PowerShell
+
+### 1. 어디서 시작하나요?
+
+**이미 프로젝트가 있다면** 파일 탐색기에서 `main.py`, `demo.py`, `demo.ps1`이 함께 보이는 **ai-gitgen 폴더**를 연다. 탐색기 주소 표시줄에 `powershell`을 입력하고 Enter를 누르면 그 폴더에서 PowerShell이 열린다. 이 문서가 있는 `docs` 폴더에서는 한 단계 위로 이동한다.
+
+**처음 받는다면** 프로젝트를 저장할 상위 폴더에서 같은 방법으로 PowerShell을 연다. 아래 두 명령으로 Python 3.10 이상과 Git이 설치되어 있는지 확인한다. Python 표준 라이브러리만 사용한다.
+
+```powershell
+python --version
+git --version
+```
+
+처음 받는 경우에만 다음 두 줄을 실행한다.
+
+```powershell
+git clone https://github.com/hollith7-web/ai-gitgen.git
+cd ai-gitgen
+```
+
+### 2. 평가자가 특정 문항을 보여 달라고 할 때
+
+**발표 중에는 답변서와 PowerShell을 나란히 열고 질문 번호에 맞는 명령 한 줄을 실행한다.** 예를 들어 PR 구조를 물으면 첫 줄을 실행해 제목과 세 섹션을 보여준다. 키 누락을 물으면 두 번째 줄을 실행해 오류와 요청 횟수를 보여준다.
+
+```powershell
+python demo.py 1-2
+python demo.py 1-3
+```
+
+시연 프로그램이 임시 Git 저장소와 예제 파일을 준비한다. 키를 등록하거나 직접 파일을 수정할 필요가 없다. CLI는 실제로 실행되고 모델 응답은 로컬 서버에서 받는다. 맨 아래의 `[시연]`에서 실제 종료 코드와 예상값을 비교한다. 1-3에서는 **종료 코드 1, 요청 0회**가 기대 결과다. [시연 가능한 9개 번호와 실행 명령](../README.md#powershell-문항별-시연)
+
+### 3. 내 프로젝트의 변경으로 실제 초안을 만들 때
+
+`ai-gitgen` 폴더에서 아래 첫 줄로 도구 위치를 저장한다. 두 번째 줄은 **변경을 읽을 프로젝트의 실제 경로**로 바꾼다. 같은 저장소에서 작업 중이라면 두 번째 줄을 건너뛴다. 이후 명령은 같은 PowerShell 창에서 실행한다.
+
+```powershell
+$gitgen = (Resolve-Path .\main.py).Path
+Set-Location 'C:\Projects\my-project'
+git status --short
+python $gitgen all --preview
+```
+
+`git status --short`에 아무것도 나오지 않으면 커밋 전 변경이 없는 상태다. 파일을 수정하고 저장한 뒤 다시 확인한다. 미리보기에서 선택한 파일과 diff, 민감정보 마스킹을 확인한다. 이 단계까지 외부 요청은 0회다.
+
+실제 생성에는 Codyssey API 사용량이 발생할 수 있다. 아래 첫 줄을 실행하고 입력창에 키를 붙여 넣는다. 두 번째 줄의 변경 이유는 실제 작업에 맞게 바꾼다.
+
+```powershell
+$env:AI_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Codyssey API Key' -AsSecureString)).Password
+python $gitgen all --context '동료가 테스트 명령을 쉽게 찾도록 README에 실행 예시를 추가함'
+Remove-Item Env:AI_API_KEY
+```
+
+`all`은 한 번의 요청으로 커밋 제목과 PR을 함께 만든다. 하나만 필요하면 두 번째 줄에서 `all`을 `commit` 또는 `pr`로 바꾼다. 스테이징한 변경만 설명하려면 미리보기와 생성 명령 양쪽에 `--scope staged`를 붙인다. 출력의 `Commit Message`, `PR Title`, `PR Body`를 실제 변경과 대조하고 각 작성란에 복사한다. 마지막 줄은 현재 창에서 키를 지운다.
+
+## 답변서 활용과 자동 테스트
+
 평가표의 순서에 맞춰 실행 7문항, 설계 4문항, AI 활용 4문항, 검토와 팀 적용 3문항을 정리했다. 마지막은 보너스 크레딧의 판단 자료다. 각 문항의 **답변 예시**는 발표할 때 쓸 수 있는 말이고, 이어지는 설명은 평가자가 답을 검증하거나 추가 질문을 할 때 쓸 근거다.
 
-**PowerShell 시연**　저장소 루트에서 `.\demo.ps1 1-3`처럼 번호를 지정한다. 전체 진행은 `.\demo.ps1 -Pause`를 사용한다. 스크립트 실행이 제한된 경우 `python demo.py 1-3`도 같은 시연을 실행한다. 임시 Git 저장소와 로컬 모의 응답을 사용한다. [문항별 실행표와 실시간 생성](../README.md#powershell-문항별-시연)
+아래 문항의 `.\demo.ps1 1-3`과 `python demo.py 1-3`은 같은 시연을 실행한다. 다른 프로젝트로 이동했다면 `Set-Location (Split-Path $gitgen)`으로 도구 폴더에 돌아온 뒤 시연이나 테스트를 진행한다.
 
 **자동 테스트**　아래 명령에서 `-m unittest`는 테스트 도구를 실행하고 `discover -s tests`는 tests 폴더를 탐색한다. `-k missing_api_key`를 덧붙이면 키 누락 검사만 고른다. 테스트 이름까지 보려면 끝에 `-v`를, 한글이 깨지면 python 다음에 `-X utf8`을 넣는다.
 
