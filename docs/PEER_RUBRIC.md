@@ -4,12 +4,55 @@
 
 **발표자 PC의 프로젝트 폴더**는 `C:\Users\Adohi\Documents\Codex\2026-12-08\new-chat-3\outputs\ai-gitgen`이다.
 
-발표자 PC에서는 PowerShell을 열고 아래 두 줄을 붙여 넣으면 프로젝트 폴더로 이동한 뒤 1-1 커밋 제목 시연이 시작된다. 다음 문항부터는 두 번째 줄의 번호만 바꿔 실행한다.
+**발표할 때는 PowerShell에 아래 두 줄을 붙여 넣는다.** 1-1부터 시작해 결과를 설명한 뒤 Enter를 누르면 다음 문항으로 넘어간다. 4-2까지 총 9개 시연이 끝나면 PowerShell로 돌아온다.
 
 ```powershell
 Set-Location -LiteralPath 'C:\Users\Adohi\Documents\Codex\2026-12-08\new-chat-3\outputs\ai-gitgen'
-python demo.py 1-1
+python demo.py --pause
 ```
+
+### 실행 방식 고르기
+
+폴더 이동은 처음 한 번만 한다. 이후에는 목적에 맞는 명령 하나를 실행한다. 아래 표의 두 명령 열은 같은 동작을 한다. PowerShell에서 스크립트 실행이 제한되면 Python 열을 사용한다.
+
+| 목적 | Python 명령 | PowerShell 스크립트 |
+| --- | --- | --- |
+| 9개를 멈춤 없이 전체 실행 | `python demo.py` | `.\demo.ps1` |
+| 9개를 Enter로 넘기며 발표 | `python demo.py --pause` | `.\demo.ps1 -Pause` |
+| 한 문항만 다시 실행 | `python demo.py 1-3` | `.\demo.ps1 1-3` |
+| 실행 가능한 번호와 옵션 확인 | `python demo.py --help` | Python 명령 사용 |
+
+**기본 데모는 키 없이 실행되며 외부 AI 요청은 0회다.** 임시 Git 저장소에서 실제 CLI를 실행하고 로컬 HTTP 서버가 준비된 응답을 보낸다. 화면에 요청 시도 1회가 표시되면 마지막 `[시연]` 줄에서 로컬 HTTP 횟수와 외부 AI 횟수를 구분해 읽는다. 오류 문항에서는 실제 종료 코드와 예상 코드가 일치하는지 확인한다.
+
+### 데모가 있는 9개 문항과 예상 결과
+
+아래 순서대로 진행된다. 문항 번호를 누르면 실행 명령과 해설로 이동한다. 각 문항의 **실제 터미널 출력 펼치기**에서 로컬 실행 기록을 확인할 수 있다. 각 기록은 공통 시작 안내와 Enter 대기 문구를 생략했다.
+
+| 문항 | 개별 실행 명령 | 화면에서 보여줄 내용 |
+| --- | --- | --- |
+| [1-1 커밋 메시지](#q1-1) | `python demo.py 1-1` | 변경 요약과 `Commit Message` 아래 한 줄 제목 ‘README에 테스트 실행 명령 추가’ |
+| [1-2 PR 초안](#q1-2) | `python demo.py 1-2` | `PR Title`과 `PR Body` 구획, Why·What·How to Test의 불릿 |
+| [1-3 키 누락](#q1-3) | `python demo.py 1-3` | 변경 1개를 읽은 뒤 키 미설정 오류, 종료 1, 요청 0회 |
+| [1-4 변경 없음](#q1-4) | `python demo.py 1-4` | 변경 0개, ‘변경 사항이 없습니다’ 안내, 종료 0, 요청 0회 |
+| [1-5 PR 형식 검증](#q1-5) | `python demo.py 1-5` | 정상 PR 출력 후 공백과 기호만 들어 있는 Why를 거부하는 오류 |
+| [1-6 토큰 상한 비교](#q1-6) | `python demo.py 1-6` | 온도 0.2에서 서버가 받은 상한 64와 800, 각각 한도 도달과 정상 완료를 가정한 모의 응답 |
+| [1-7 제목 길이 검증](#q1-7) | `python demo.py 1-7` | 100자 입력 두 개를 처리한 뒤 접두사·말줄임표 포함 커밋 72자, PR 80자 |
+| [2-4 API 오류 처리](#q2-4) | `python demo.py 2-4` | HTTP 401 인증 실패와 429 사용 한도 안내를 차례로 비교 |
+| [4-2 민감정보 보호](#q4-2) | `python demo.py 4-2` | ON에서 이메일·전화 마스킹, OFF에서 가상 연락처 원문. 두 모드 모두 비밀번호 마스킹과 파일 1개 제외 |
+
+### 나머지 9개 문항과 보너스는 어떻게 보여주나요?
+
+아래 문항은 상세 답변의 **핵심 코드 펼치기**와 관련 데모 결과를 함께 활용한다.
+
+| 설명할 문항 | 발표할 때 함께 보여줄 근거 |
+| --- | --- |
+| [2-1 Git과 API 분리](#q2-1) · [2-2 프롬프트와 출력 분리](#q2-2) | 1-2의 파일 수집 로그에서 PR 출력까지 따라가고, 1-5로 필수 항목 검사 위치를 설명한다. |
+| [2-3 옵션 설계](#q2-3) · [3-1 온도](#q3-1) · [3-2 토큰 상한](#q3-2) | 1-6에서 온도는 고정하고 상한만 바꾼 수신값을 보여준다. 온도를 바꾼 실험 결과는 이 데모에 포함되지 않는다. |
+| [3-3 프롬프트 근거](#q3-3) · [3-4 후처리 선택](#q3-4) | 아래 3절의 `--preview`에서 규칙과 실제 diff를 찾고, 1-7로 제목 길이 조정을 보여준다. |
+| [4-1 사실 검토](#q4-1) · [4-3 팀 적용 우선순위](#q4-3) | 보고서를 갱신하는 명령을 읽기 전용으로 잘못 설명한 PR 사례와 1-4의 깨끗한 작업 트리를 근거로 설명한다. |
+| [보너스 3개](../README.md#보너스-증빙) | 이전 미션 PR 수정 내역, 컨벤션 전후 제목, 안전 모드 200줄·600줄 비교 기록을 제시한다. |
+
+**실제 AI 생성이 필요한 경우** 아래 3절의 키 설정을 마친 뒤 도구 폴더에서 `python demo.py 1-1 --live` 또는 `python demo.py 1-2 --live`를 실행하면 각각 최대 1회 요청한다. `python demo.py 1-6 --live`는 같은 예제 파일로 최대 2회 요청한다. 실시간 생성은 사용량이 발생할 수 있다. 번호 없이 `python demo.py --live`를 실행하면 한 번의 요청으로 커밋과 PR을 함께 생성한다.
 
 ### 1. 어디서 시작하나요?
 
@@ -94,6 +137,34 @@ python -m unittest discover -s tests
 .\demo.ps1 1-1
 ```
 
+**실행 결과 읽는 법**　첫 줄의 변경 1개와 선택 1개가 일치한다. A는 임시 README를 인덱스에 추가했다는 뜻이다. diff 8줄에는 Git 헤더도 들어간다. 변경 요약의 불릿 아래에서 Commit Message를 찾고 바로 다음 한 줄만 복사한다. 마지막에 종료 0과 로컬 HTTP 1회가 표시된다.
+
+<details>
+<summary>1-1 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 1-1  커밋 제목 ===
+
+> main.py commit   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
+
+--- 변경 요약 ---
+- README에 테스트 실행 명령 추가
+
+--- Commit Message ---
+README에 테스트 실행 명령 추가
+----------------------
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
+```
+
+</details>
+
 **답변 예시**　“변경이 있는 Git 저장소의 루트에서 `commit`을 실행합니다. 먼저 어떤 파일을 선택했는지 확인하고, 성공하면 터미널의 `--- Commit Message ---` 바로 아래 한 줄을 커밋 제목으로 복사합니다. 실제 제출에 사용한 제목은 `docs: add reviewer quick-check guide to README`였습니다.”
 
 도구 자체의 저장소에서 실행할 명령은 `python -X utf8 main.py commit`이다. 다른 저장소의 변경을 설명할 때는 그 저장소 루트에서 도구의 `main.py`를 절대 경로로 지정한다. 일반 실행은 전송 가능한 변경과 유효한 `AI_API_KEY`가 필요하다. `--scope staged`를 주면 다음 커밋에 넣을 변경만 선택한다. 생성기는 변경 요약과 커밋 제목을 출력한 뒤 종료하며 커밋 생성은 사용자가 맡는다.
@@ -130,6 +201,44 @@ if command in {"commit", "all"}:
 .\demo.ps1 1-2
 ```
 
+**실행 결과 읽는 법**　PR Title 바로 아래 한 줄이 제목이다. PR Body의 Why는 명령을 찾기 어렵다는 배경, What은 README에 추가한 내용, How to Test는 tests 경로를 확인하는 절차다. 각 헤더 아래에 하이픈으로 시작하는 항목이 하나씩 있다. 테스트를 이미 통과했다는 주장과 검토자가 수행할 절차를 구분해 읽는다.
+
+<details>
+<summary>1-2 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 1-2  PR 제목과 본문 ===
+
+> main.py pr   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
+
+--- 변경 요약 ---
+- README에 테스트 실행 명령 추가
+
+--- PR Title ---
+README에서 테스트 절차 안내
+
+--- PR Body ---
+## Why
+- 동료가 테스트 명령을 바로 찾도록 돕습니다.
+
+## What
+- README에 unittest 실행 예시를 추가했습니다.
+
+## How to Test
+- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
+----------------------
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
+```
+
+</details>
+
 **답변 예시**　“`python -X utf8 main.py pr`을 실행하면 `--- PR Title ---` 아래에 한 줄 제목이, `--- PR Body ---` 아래에 Markdown 본문이 나옵니다. GitHub의 제목 칸과 본문 칸에 각각 복사할 수 있습니다.”
 
 `pr`은 요약과 PR 필드만 요청한다. 같은 변경에서 커밋과 PR이 모두 필요하면 커밋하기 전에 `all`을 실행한다. 두 초안을 한 요청에서 얻을 수 있다. 도구가 보는 범위는 현재 미커밋 변경이어서 먼저 커밋해 버리면 깨끗한 작업 트리에서는 생성할 입력이 사라진다. 이미 병합된 변경을 발표할 때는 당시 출력과 PR 기록을 제시한다. [명령별 스키마와 렌더링](../draft.py) · [실제 출력](../README.md#실제-codyssey-실행-결과)
@@ -163,6 +272,26 @@ return "\n\n".join(sections) + "\n----------------------", long_commit
 ```powershell
 .\demo.ps1 1-3
 ```
+
+**실행 결과 읽는 법**　변경 1개와 diff 8줄이 먼저 보인다. Git 수집까지 정상적으로 마친 뒤 키 검사에서 멈춘 것이다. ERROR에 AI_API_KEY가 표시되고 로컬 HTTP 0회가 나온다. CLI 종료 1과 예상 1이 일치하면 키가 없는 요청을 전송 전에 막은 것이다.
+
+<details>
+<summary>1-3 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 1-3  API 키 누락 ===
+
+> main.py commit   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[ERROR] AI_API_KEY 환경변수가 설정되지 않았습니다. 설정 방법은 README.md를 확인하세요.
+[INFO] AI API 요청 시도: 0회
+[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 0회 | 외부 AI 0회
+```
+
+</details>
 
 **답변 예시**　“전송 가능한 변경이 있는 상태에서 일반 생성 명령을 실행하면 `[ERROR] AI_API_KEY 환경변수가 설정되지 않았습니다.`라는 안내가 나오고 종료 코드 1을 반환합니다. 인증 헤더를 만들기 전에 중단하므로 요청 시도는 0회입니다.”
 
@@ -202,6 +331,24 @@ if not api_key.isascii() or any(not 33 <= ord(char) <= 126 for char in api_key):
 .\demo.ps1 1-4
 ```
 
+**실행 결과 읽는 법**　변경과 선택이 모두 0개여서 파일 목록이나 초안 없이 바로 안내가 나온다. 1-3과 마찬가지로 요청은 0회지만 이번에는 종료 0이다. 변경할 일이 없는 정상 상태로 처리한 것이다.
+
+<details>
+<summary>1-4 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 1-4  변경 없음 ===
+
+> main.py commit   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 0개 변경, 0개 선택 (all)
+[INFO] 선택한 범위에 변경 사항이 없습니다.
+[INFO] AI API 요청 시도: 0회
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 0회 | 외부 AI 0회
+```
+
+</details>
+
 **답변 예시**　“선택한 범위의 파일이 0개면 `[INFO] 선택한 범위에 변경 사항이 없습니다.`를 출력하고 종료 코드 0으로 끝납니다. 정상적인 빈 입력이므로 요약이나 인증 검사를 진행할 이유가 없습니다.”
 
 예를 들어 수정 파일이 있어도 아직 `git add`를 하지 않았다면 `--scope staged`의 선택 결과는 빈 목록일 수 있다. 전체 변경 개수와 선택 개수를 나눠 표시하는 이유다. 새로 클론한 깨끗한 저장소에서 `python -X utf8 main.py all`을 실행하면 키 없이 이 경로를 확인할 수 있다. [변경 없는 상태로 시작하는 재현 예제](../README.md#키-없이-재현)
@@ -234,6 +381,55 @@ if not selected:
 ```powershell
 .\demo.ps1 1-5
 ```
+
+**실행 결과 읽는 법**　첫 실행은 세 절의 불릿이 모두 있어 PR 전체를 출력하고 종료 0을 반환한다. 두 번째는 Why에 공백과 기호만 남겨 둔 응답을 받는다. 오류가 Why를 지목하며 완성된 PR 출력 없이 종료 1로 끝난다. 두 번 모두 로컬 HTTP 1회여서 응답을 받은 뒤의 검증에서 차이가 생겼음을 알 수 있다.
+
+<details>
+<summary>1-5 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 1-5  PR 필수 불릿 ===
+정상 응답과 Why가 빈 응답을 순서대로 검사합니다.
+
+> main.py pr   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
+
+--- 변경 요약 ---
+- README에 테스트 실행 명령 추가
+
+--- PR Title ---
+README에서 테스트 절차 안내
+
+--- PR Body ---
+## Why
+- 동료가 테스트 명령을 바로 찾도록 돕습니다.
+
+## What
+- README에 unittest 실행 예시를 추가했습니다.
+
+## How to Test
+- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
+----------------------
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
+
+> main.py pr   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[ERROR] 응답의 Why에 비어 있지 않은 불릿이 필요합니다.
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
+```
+
+</details>
 
 **답변 예시**　“모델에는 `why`, `what`, `how_to_test`를 문자열 배열로 요청합니다. Python은 각 배열에 내용이 있는지 확인해 `## Why`, `## What`, `## How to Test` 순서대로 출력합니다. 공백과 목록 기호만 남으면 해당 절의 오류를 표시합니다.”
 
@@ -269,6 +465,57 @@ return "\n".join(items[:3])
 ```powershell
 .\demo.ps1 1-6
 ```
+
+**실행 결과 읽는 법**　각 결과의 서버 수신값에서 온도 0.2가 같고 토큰 상한만 64에서 800으로 바뀌었는지 본다. 첫 응답은 한도 도달을 가정해 종료 1과 상한 조정 안내가 나온다. 두 번째는 완성된 PR을 반환해 종료 0이다. 이 시연으로 확인하는 것은 옵션 전달과 응답 처리다. 실서비스에서 64가 항상 실패하거나 800이 항상 성공한다는 뜻은 아니다.
+
+<details>
+<summary>1-6 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 1-6  출력 토큰 상한 비교 ===
+고정 모의 응답으로 한도 도달과 정상 완료를 재현합니다. 실제 모델 길이 측정은 -Live를 사용하세요.
+
+> main.py pr -temperature 0.2 -max-tokens 64   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[ERROR] 응답이 출력 한도에서 끊겼습니다. --max-tokens를 늘려 다시 실행하세요.
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
+서버 수신값  temperature=0.2  max_tokens=64
+
+> main.py pr -temperature 0.2 -max-tokens 800   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
+
+--- 변경 요약 ---
+- README에 테스트 실행 명령 추가
+
+--- PR Title ---
+README에서 테스트 절차 안내
+
+--- PR Body ---
+## Why
+- 동료가 테스트 명령을 바로 찾도록 돕습니다.
+
+## What
+- README에 unittest 실행 예시를 추가했습니다.
+
+## How to Test
+- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
+----------------------
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
+서버 수신값  temperature=0.2  max_tokens=800
+```
+
+</details>
 
 **답변 예시**　“같은 스테이징 diff·모델·언어·프롬프트를 유지하고 한 번에 옵션 하나만 바꿉니다. 옵션이 요청에 반영된 사실은 미리보기로 확인하고, 실제 문장 차이는 생성된 두 결과에서 비교합니다. 온도를 높였다고 반드시 길어지거나 토큰 상한을 늘렸다고 반드시 자세해지지는 않습니다.”
 
@@ -313,6 +560,51 @@ def request_payload(*, model: str, temperature: float, max_tokens: int, instruct
 ```powershell
 .\demo.ps1 1-7
 ```
+
+**실행 결과 읽는 법**　100자짜리 가와 나를 넣어 두 제목의 경계를 쉽게 확인한다. docs: 접두사와 맨 끝의 …까지 포함해 마지막 두 줄이 각각 72자와 80자다. 커밋은 50자 권장 안내가 떠도 종료 0이다. 좁은 터미널에서 제목이 화면 두 줄에 걸쳐 보이면 아래 길이 계산 결과를 확인한다.
+
+<details>
+<summary>1-7 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 1-7  제목 길이 제한 ===
+입력 제목은 각각 100자입니다. 접두사와 말줄임표를 포함해 계산합니다.
+
+> main.py all --convention conventional   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
+[INFO] 커밋 제목이 권장 길이 50자를 넘습니다. 최대 길이는 72자입니다.
+
+--- 변경 요약 ---
+- README에 테스트 실행 명령 추가
+
+--- Commit Message ---
+docs: 가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가…
+
+--- PR Title ---
+docs: 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나…
+
+--- PR Body ---
+## Why
+- 동료가 테스트 명령을 바로 찾도록 돕습니다.
+
+## What
+- README에 unittest 실행 예시를 추가했습니다.
+
+## How to Test
+- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
+----------------------
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
+Commit Message  72자 / 최대 72자
+PR Title  80자 / 최대 80자
+```
+
+</details>
 
 **답변 예시**　“커밋 제목은 한 줄이고 50자 이내를 권장합니다. 51~72자는 안내와 함께 허용하고 72자를 넘으면 줄입니다. PR 제목은 한 줄 최대 80자입니다. 접두사와 말줄임표도 길이 계산에 포함하고, PR 각 절은 내용 있는 불릿 1~3개를 출력합니다.”
 
@@ -441,6 +733,37 @@ if not 1 <= max_files <= files_limit or not 1 <= max_lines <= lines_limit:
 ```powershell
 .\demo.ps1 2-4
 ```
+
+**실행 결과 읽는 법**　첫 요청은 401로 키 유효성을 확인하라는 안내를, 두 번째 요청은 429로 빈도나 사용 한도를 확인하라는 안내를 받는다. 각각 종료 1, 로컬 HTTP 1회다. 1-3의 키 누락은 전송 전 오류여서 요청이 0회였다는 차이가 있다. 이 데모에서는 두 상태 코드를 로컬 서버가 반환한다.
+
+<details>
+<summary>2-4 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 2-4  인증 실패와 사용 한도 ===
+
+> main.py pr   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[ERROR] API 요청 실패 (HTTP 401). 인증 실패. AI_API_KEY가 유효한 Codyssey 가상 키인지 확인하세요.
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
+
+> main.py pr   [로컬 시연]
+[INFO] 현재 브랜치: main
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+       A  'README.md'
+[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
+[INFO] Codyssey Anthropic Messages API 요청 중…
+[ERROR] API 요청 실패 (HTTP 429). 요청 빈도 제한 또는 API 사용 한도에 도달했습니다.
+[INFO] AI API 요청 시도: 1회
+[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
+```
+
+</details>
 
 **답변 예시**　“사용자가 다음에 취할 조치가 다르기 때문입니다. 키가 없으면 전송 전에 종료하고, 서버가 401을 반환하면 키 유효성을 안내합니다. 429는 사용 한도나 빈도, 연결 오류와 타임아웃은 통신 문제로 표시합니다.”
 
@@ -635,6 +958,45 @@ return 0
 ```powershell
 .\demo.ps1 4-2
 ```
+
+**실행 결과 읽는 법**　첫 패치의 [EMAIL]과 [PHONE]이 두 번째 패치에서는 가상 이메일과 전화번호로 보인다. password 값은 양쪽 모두 [REDACTED]로 남는다. 제외 파일 수 1은 .env.example을 걸러낸 결과다. 두 실행 모두 요청 0회다. diff에서 줄 앞의 마이너스는 삭제, 플러스는 추가를 나타내며 파일 해시는 Git 환경에 따라 달라질 수 있다.
+
+<details>
+<summary>4-2 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+
+```text
+=== 4-2  민감정보 마스킹 ===
+
+> main.py all --preview --safe-mode   [로컬 시연]
+diff --git a/README.md b/README.md
+index 4cfc626..cf812c8 100644
+--- a/README.md
++++ b/README.md
+@@ -1,2 +1,3 @@
+-# 테스트
+-python -m unittest discover -s tests
+[EMAIL]
++[PHONE]
++password = [REDACTED]
+제외 파일 수 1
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 0회 | 외부 AI 0회
+
+> main.py all --preview --no-safe-mode   [로컬 시연]
+diff --git a/README.md b/README.md
+index 4cfc626..cf812c8 100644
+--- a/README.md
++++ b/README.md
+@@ -1,2 +1,3 @@
+-# 테스트
+-python -m unittest discover -s tests
++reviewer@example.invalid
++010-1234-5678
++password = [REDACTED]
+제외 파일 수 1
+[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 0회 | 외부 AI 0회
+```
+
+</details>
 
 **답변 예시**　“새 설정 파일에 키가 추가된 줄뿐 아니라 기존 비밀번호를 지운 줄도 diff에 남습니다. 자격 증명 경로는 먼저 제외하고, 패치에 포함된 알려진 키·비밀번호 형태는 마스킹합니다. 기본 안전 모드는 이메일과 한국 휴대전화 형태도 가립니다.”
 
