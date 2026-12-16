@@ -432,32 +432,32 @@ if not selected:
 
 모델에는 Why에 변경 배경, What에 수정 내용, How to Test에 확인 절차를 각각 문장 1–3개로 요청합니다. Python은 세 목록을 이 순서로 읽고, 공백과 기존 목록 기호를 정리한 다음 각 문장 앞에 하이픈을 붙입니다. 문장이 하나도 남지 않은 절이 있으면 그 이름을 표시하고 출력을 중단합니다. 예를 들어 Why에 하이픈만 있으면 오류가 나고, 내용이 있다면 그 이유가 실제 작업 동기와 맞는지는 제가 확인합니다.
 
-**시연과 결과 해설**　[demo.py 59–69행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L59-L69)
+**시연과 결과 해설**　[demo.py 59–71행](https://github.com/hollith7-web/ai-gitgen/blob/73fd4b002486e77e3737bec509dce289ea9aceb0/demo.py#L59-L71)
 
 ```powershell
 .\demo.ps1 1-5
 ```
 
-**실행 결과 읽는 법**　실제 응답의 각 절에서 불릿을 센다. 이어서 검증 함수에 공백과 기호만 전달한다. 마지막 거부 메시지는 이 별도 검사에서 나온다.
+**실행 결과 읽는 법**　처음 세 줄은 Sonnet이 생성한 PR의 불릿 개수다. 그 뒤에는 시연 코드가 별도로 넣은 Why 값과 검증 함수가 실제로 발생시킨 예외를 표시한다. 공백과 기호를 제거하면 문장이 0개라서 함수가 DraftError를 발생시킨다. 데모는 이 예외를 잡아 이름과 메시지를 출력하고 다음 문항으로 진행한다.
 
 <details>
-<summary>1-5 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
+<summary>1-5 실제 터미널 출력 펼치기 · 기존 Sonnet 응답으로 재검증</summary>
 
 ```text
 === 1-5  PR 필수 불릿 ===
 [같은 실행에서 받은 Sonnet 응답 재사용 · 추가 요청 0회]
-Why 2 개
-What 3 개
-How to Test 3 개
-[별도 경계 검사] Why에 공백과 기호만 입력
-예상한 거부 결과: 응답의 Why에 비어 있지 않은 불릿이 필요합니다.
+Why 불릿 2개
+What 불릿 3개
+How to Test 불릿 3개
+[검증용 입력] Why = [" ", "-"]
+[검증 거부] DraftError: 응답의 Why에 비어 있지 않은 불릿이 필요합니다.
 ```
 
 </details>
 
 1. **헤더를 결정합니다.** `PR_SECTIONS`에는 응답 키와 사람이 읽는 제목이 쌍으로 들어갑니다. 예를 들어 `how_to_test`는 화면에서 `How to Test`로 바뀝니다. `render`는 이 튜플 순서대로 순회합니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 110–113행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L110-L113)
 2. **목록을 검사합니다.** `["* 변경", " ", "2. 경로 확인"]`은 기존 기호와 빈 항목을 정리한 뒤 두 줄로 출력됩니다. 문자열 하나나 숫자가 섞인 배열은 자료형 오류입니다. [draft.py 80–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L88)
-3. **내용을 확인합니다.** 비어 있지 않은 문장이 네 개면 앞 세 개를 출력합니다. `[" ", "-"]`처럼 남는 문장이 없으면 `DraftError`가 납니다. 1-5는 실제 응답을 보여준 뒤 빈 목록 검사를 별도로 실행합니다. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 59–69행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L59-L69)
+3. **내용을 확인합니다.** 비어 있지 않은 문장이 네 개면 앞 세 개를 출력합니다. `[" ", "-"]`처럼 남는 문장이 없으면 `DraftError`가 납니다. 1-5는 실제 응답을 보여준 뒤 빈 목록 검사를 별도로 실행합니다. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 59–71행](https://github.com/hollith7-web/ai-gitgen/blob/73fd4b002486e77e3737bec509dce289ea9aceb0/demo.py#L59-L71)
 
 완성된 결과는 `render`가 성공한 뒤에만 출력됩니다. 그래서 마지막 절이 잘못된 경우에도 중간까지 만들어진 PR을 성공 결과로 보여주지 않습니다. [main.py 87–93행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L87-L93)
 
@@ -1075,7 +1075,7 @@ if language == "en":
 | 최대 길이 | 커밋은 72, PR은 80에서 접두사 길이를 뺍니다. 내용이 남은 칸보다 길 때만 끝의 `…` 한 칸을 확보합니다. | 72자 커밋은 유지하고 73자 커밋은 줄입니다. [draft.py 72–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L72-L77) [draft.py 104–109행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L109) |
 | 권장 길이 | 최종 커밋에 `len(commit) > 50`을 적용합니다. 참이면 안내를 출력하고 제목은 유지합니다. | 50자는 안내 없음, 51자는 안내와 함께 성공. [draft.py 104–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L107) [main.py 88–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L88-L92) |
 | 불릿 자료형과 기호 | 문자열 배열인지 확인하고 각 문장 앞의 기존 목록 기호와 공백을 정리합니다. 비어 있는 항목은 건너뛰고 하이픈을 하나 붙입니다. | `["* 검증", " ", "2. 문서 확인"]` → 두 불릿. `["검증", 3]`은 거부합니다. [draft.py 80–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L88) |
-| 불릿 개수 | 유효한 문장이 없으면 해당 절의 이름을 포함한 오류를 냅니다. 남는 문장이 네 개 이상이면 앞 세 개만 씁니다. | `why=["-", " "]` → Why 오류. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 59–69행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L59-L69) |
+| 불릿 개수 | 유효한 문장이 없으면 해당 절의 이름을 포함한 오류를 냅니다. 남는 문장이 네 개 이상이면 앞 세 개만 씁니다. | `why=["-", " "]` → Why 오류. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 59–71행](https://github.com/hollith7-web/ai-gitgen/blob/73fd4b002486e77e3737bec509dce289ea9aceb0/demo.py#L59-L71) |
 | PR 절 순서 | 응답 객체의 키 순서와 관계없이 `PR_SECTIONS`를 반복하며 고정 헤더와 본문을 결합합니다. | `what`이 먼저 와도 Why → What → How to Test 순입니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 110–113행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L110-L113) |
 
 #### ② 100자 입력이 실제로 어떻게 72자가 되나요?
