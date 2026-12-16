@@ -54,7 +54,7 @@ python demo.py --pause
 | [2-3 옵션 설계](#q2-3) · [3-1 온도](#q3-1) · [3-2 토큰 상한](#q3-2) | 1-6에서 온도는 고정하고 상한만 바꾼 실제 요청 결과을 보여준다. 온도를 바꾼 실험 결과는 이 데모에 포함되지 않는다. |
 | [3-3 프롬프트 근거](#q3-3) · [3-4 후처리 선택](#q3-4) | 아래 3절의 `--preview`에서 규칙과 실제 diff를 찾고, 1-7로 제목 길이 조정을 보여준다. |
 | [4-1 사실 검토](#q4-1) · [4-3 팀 적용 우선순위](#q4-3) | 보고서를 갱신하는 명령을 읽기 전용으로 잘못 설명한 PR 사례와 1-4의 깨끗한 작업 트리를 근거로 설명한다. |
-| [보너스 3개](../README.md#보너스-증빙) | 이전 미션 PR 수정 내역, 컨벤션 전후 제목, 안전 모드 200줄·600줄 비교 기록을 제시한다. |
+| [보너스 증빙 3개](#q5-1) | 이전 미션 PR 수정 내역, 컨벤션 전후 제목, 안전 모드 200줄·600줄 비교 기록을 제시한다. |
 
 기존 `python demo.py --live` 명령은 한 요청으로 커밋과 PR만 생성한다. 9개 문항을 모두 진행할 때는 `python demo.py`를 사용한다.
 
@@ -130,6 +130,7 @@ python -m unittest discover -s tests
 - [2-1 Git과 HTTP 분리](#q2-1) · [2-2 프롬프트와 렌더링](#q2-2) · [2-3 실험 재현](#q2-3) · [2-4 오류 처리](#q2-4)
 - [3-1 온도](#q3-1) · [3-2 토큰 예산](#q3-2) · [3-3 프롬프트 근거](#q3-3) · [3-4 후처리 선택](#q3-4)
 - [4-1 사실 검토](#q4-1) · [4-2 민감정보 처리](#q4-2) · [4-3 팀 적용 우선순위](#q4-3)
+- [5-1 실제 PR](#q5-1) · [5-2 팀 컨벤션](#q5-2) · [5-3 안전 모드 검증](#q5-3)
 
 ## 항목 1 · 실행 결과와 출력 규칙
 
@@ -1155,6 +1156,19 @@ python $cli all --scope staged --model claude-sonnet-4 --max-tokens 800 --contex
 
 0.2에서는 A와 B의 확률 비가 (5/3)의 5제곱인 약 12.86배가 된다. 1.0에서도 A가 여전히 가장 유력하다. 0에서는 나눗셈 공식을 적용할 수 없으며 일반적으로 최고 점수 후보를 고르는 방식으로 이해한다. [Anthropic의 온도 설명](https://platform.claude.com/docs/en/about-claude/glossary#temperature)에서도 0일 때 동일 출력이 보장되지 않는다고 안내한다.
 
+#### 0.0001과 0은 왜 다른가요?
+
+**양수일 때는 점수 차이를 온도로 나눈 크기가 중요하다.** 후보가 A, B 두 개라고 하자. A가 B보다 0.00001점만 높고 온도가 0.0001이면 점수 차이를 온도로 나눈 값은 0.1이다. A와 B의 선택 확률 비는 `exp(0.1) : 1`, 약 1.105 대 1이다. A의 확률은 `1.105 / (1.105 + 1)`로 약 52.5%다.
+
+| 같은 두 후보의 선택 방법 | 결과 |
+| --- | --- |
+| 온도 0.0001로 확률에 따라 추첨 | A 약 52.5%, B 약 47.5% |
+| 최고점의 위치를 찾는 `argmax` 사용 | A가 단독 최고점이므로 A 선택 |
+
+0으로 나눌 수 없으므로 일반적인 구현에서는 온도 0을 별도로 처리할 수 있다. 위 표의 두 번째 줄은 그런 구현 예시다. 점수가 동점이면 동점 처리 규칙이 필요하다. 이 예시는 Claude 내부 구현이나 매번 같은 문장이 나올 것이라는 보장이 아니다.
+
+**이 프로젝트에서 0을 입력하면** [CLI가 0을 허용](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/main.py#L37-L38)하고 [요청 JSON](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/ai_api.py#L60-L70)에 `temperature`를 0.0으로 담는다. Python에서 토큰을 직접 선택하지 않는다.
+
 **왜 기본값을 0.2로 두었나요?** 커밋과 PR은 팀원이 반복해서 읽으므로 익숙한 표현을 우선하되 다른 표현이 선택될 여지도 남겼다. 0.2는 이 목표에 맞춰 정한 시작값이다. 최적값을 찾으려면 여러 종류의 diff에서 근거 없는 설명 수, 빠진 변경 수, 사람이 수정한 문장 수를 함께 비교해야 한다.
 
 이 프로그램은 온도를 요청에 전달하고 모델이 표현을 선택합니다. 출력 단계의 `render`에는 온도 인수가 없으므로 두 조건의 제목 상한과 절 순서는 같습니다. [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) [main.py 87–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L87-L88) [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114)
@@ -1455,45 +1469,42 @@ def render(data: dict, command: str, convention: str, api_key: str,
 
 ## 항목 4 · 사람의 검토와 팀 적용
 
+| 문항 | 발표할 때 먼저 보여줄 것 |
+| --- | --- |
+| [4-1 사실 검토](#q4-1) | 형식 검사를 통과한 ‘읽기 전용’이라는 문구를 사람이 고친 이유 |
+| [4-2 민감정보](#q4-2) | 같은 파일에서 안전 모드를 켜고 껐을 때 가려지는 값 |
+| [4-3 개선 우선순위](#q4-3) | 커밋을 모두 마치면 현재 도구가 PR 변경을 찾지 못하는 사례 |
+
 <a id="q4-1"></a>
 
 ### 4-1. AI가 생성한 커밋·PR을 바로 사용하기 전에 무엇을 검토하나요?
 
 **발표용 답변**
 
-**Python이 출력 형식을 자동으로 검사하고, 제가 초안의 내용을 실제 변경과 대조한 뒤 적용합니다.** 예를 들어 프로그램은 Why에 문장이 한 줄이라도 있는지 검사합니다. 그 문장이 제가 코드를 고친 실제 이유와 맞는지는 제가 작업 요청과 비교해서 판단합니다.
+Python은 제목 길이와 필수 항목을 검사합니다. 저는 제목과 본문이 실제 변경과 맞는지 diff, 작업 요청, 실행 기록을 보고 확인합니다. **`[DONE]`은 초안 생성이 끝났다는 뜻입니다.** 프로그램은 초안에 적힌 테스트를 실행하거나 커밋과 PR을 자동으로 등록하지 않습니다.
 
-제목과 What은 `git diff` 또는 `git diff --cached`로 바뀐 줄을 확인하고, How to Test에 ‘테스트 통과’라고 쓰여 있으면 실제 실행 로그와 종료 코드를 확인합니다. 이 도구는 초안에 적힌 명령을 실행하지 않습니다. 따라서 화면에 `[DONE]`이 떠도 초안 생성과 형식 검사가 끝났다는 뜻이며, 테스트 통과 여부는 별도로 확인해야 합니다.
+#### 형식 검사에 통과했는데도 문장을 고친 사례
 
-**상세 설명과 코드 근거**
+| 단계 | 이전 미션에서 확인한 내용 |
+| --- | --- |
+| AI 초안 | 제목에 `read-only`가 들어갔다. 검사를 실행해도 파일이 바뀌지 않는다는 의미다. |
+| 자동 검사 | 제목이 비어 있지 않고 길이 제한을 지켰다. 문장과 실제 파일 쓰기 동작의 일치 여부는 검사하지 않는다. |
+| 사람의 검토 | 스크립트에서 `write_json` 호출을 찾고 직접 실행해 `reports/spec_check.json`이 갱신되는 것을 확인했다. |
+| 최종 수정 | 읽기 전용이라는 표현을 빼고, 실행 후 어떤 보고서가 바뀌는지 PR에 명시했다. [초안부터 최종 PR까지](#q5-1) |
 
-**실제 사례**　AI는 후보 검사 명령을 ‘읽기 전용’이라고 설명했습니다. 이 문장은 길이와 형식 규칙을 모두 통과할 수 있습니다. 저는 검사 스크립트에서 `write_json` 호출을 확인하고 직접 실행한 뒤, `reports/spec_check.json`이 갱신된다고 PR에 적었습니다. [초안과 최종 PR의 차이](../README.md#1-이전-미션에-적용한-실제-pr)
+#### 실제 검토 순서
 
-#### 코드가 자동으로 검사하는 범위
+1. **변경 범위**　`git status --short`에서 파일 목록을 확인한다. `git diff --cached`는 스테이징한 내용, `git diff`는 추적 중인 파일에서 아직 스테이징하지 않은 내용을 보여 준다. `??`로 표시된 새 파일은 직접 열어 본다. [수집 범위와 생략 안내](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/main.py#L49-L70)
+2. **제목과 What**　README에 테스트 명령을 써 놓은 경우에는 ‘테스트 실행 방법 문서화’가 정확하다. ‘테스트 추가’라고 쓰면 테스트 코드가 생겼다고 오해할 수 있다.
+3. **Why**　작업 요청과 `--context`에 적은 이유를 확인한다. ‘장애 대응’처럼 근거가 없는 원인은 지우거나 작성자에게 확인한다.
+4. **How to Test**　제안한 절차와 실제 수행한 검사를 구분한다. 성공을 명시하려면 실행한 명령, 종료 코드, 결과 파일을 함께 확인한다. [테스트 작성 지침](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L42-L48)
+5. **최종 적용**　잘린 제목에서 대상이 빠졌는지, 제외된 파일이나 민감정보가 있는지 살핀 뒤 승인한 문구만 사용한다.
 
-| 검사 대상 | 프로그램이 하는 일 | 동료평가 시연 |
-| --- | --- | --- |
-| 제목 | 줄바꿈을 정리하고 커밋 72자, PR 80자 상한을 적용합니다. 커밋 50자 초과는 안내합니다. [제목 처리](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L63-L77) · [상한과 안내 조건](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L109) | `python demo.py 1-7` |
-| PR 본문 | Why·What·How to Test 순서로 출력하고 각 절에 유효한 문장이 없으면 오류를 냅니다. [불릿 검사](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L91) · [본문 조립](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L108-L114) | `python demo.py 1-5` |
+**코드로 확인**　[제목 처리](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L63-L77)에서 커밋 최대 72자, PR 최대 80자에 맞게 문장을 줄인다. [불릿 검사](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L80-L91)는 유효한 항목이 없으면 거부한다. [출력 단계](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/main.py#L85-L93)에서 `render`가 끝난 뒤 검토 안내를 출력한다. 커밋 50자 초과는 권장 길이 안내다.
 
-#### 작성자가 직접 확인하는 범위
+**꼬리질문　종료 코드가 0이면 모든 검사 대상이 통과했나요?**
 
-스테이징한 변경만 담은 초안은 `git diff --cached`와 대조합니다. 전체 범위라면 `git diff`로 스테이징 후의 수정도 보고, `git status --short`에서 `??`로 표시된 새 파일은 직접 열어 봅니다. 아래 표는 초안에 적힌 주장별로 작성자가 확인할 자료와 수정 방법입니다.
-
-| 확인할 주장 | 대조하는 근거 | 틀리면 어떻게 고치는가 |
-| --- | --- | --- |
-| ‘테스트 기능을 추가했다’ | `files[].path`와 `patches`가 README 한 개의 문서 수정만 보여 주는지 봅니다. [git_changes.py 170–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L170-L184) | ‘README에 테스트 명령 추가’처럼 실제 바뀐 대상만 적습니다. |
-| ‘장애 때문에 고쳤다’ | `background`나 작업 요청에 장애가 명시됐는지 봅니다. [main.py 19–20행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L19-L20) [draft.py 44–45행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L44-L45) | 근거가 없으면 작성자에게 확인하고 추측한 원인은 뺍니다. |
-| ‘검사가 모두 통과했다’ | 명령별 종료 코드와 결과 파일을 대조합니다. 이 CLI는 작성 규칙을 보내고 초안을 출력합니다. 모델이 제안한 검사 명령을 실행하는 단계는 없습니다. [draft.py 45–47행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L45-L47) [main.py 85–93행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L85-L93) | 직접 확인한 값은 관찰 결과로, 아직 수행하지 않은 일은 확인 절차로 씁니다. |
-| ‘전체 변경을 요약했다’ | 로그의 파일 한도 초과, 민감정보 제외, diff 일부 생략을 확인합니다. [main.py 61–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L61-L70) | 누락된 변경을 직접 검토하거나 범위를 좁혀 다시 작성합니다. |
-
-실제 보너스 PR에서 후보 규격 검사는 18개 중 17개가 통과하고 1개가 의도대로 탈락했으며 명령은 코드 0으로 끝났습니다. 반면 패키지 검사는 수동 검수 18건이 남아 코드 1로 끝났습니다. 두 명령을 하나의 성공 문장으로 합치면 평가자가 같은 결과를 보고도 오판할 수 있습니다. [검증 내역과 최종 PR](VERIFICATION.md)
-
-**꼬리질문　보너스 PR을 검토할 때 어떤 표현을 직접 고쳤나요?**
-
-‘읽기 전용 검사’라는 문구를 보고 스크립트 안의 write_json 호출을 확인했습니다. 보고서가 갱신되는 경로와 종료 코드까지 적으면 검토자가 실행 뒤 파일이 바뀐 이유를 알 수 있습니다. 명령 자체의 성공과 개별 후보의 합격 여부도 따로 기록했습니다.
-
-**관련 코드와 테스트**　[검토 안내와 출력 · main.py L85–93](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L85-L93) · [테스트 사실성 지침 · draft.py L43–49](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L43-L49) · [초안 출력 검사 · tests/test_cli.py L234–257](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L234-L257)
+검사 도구가 정해진 절차를 끝냈다는 뜻일 수 있습니다. 실제 후보 검사에서는 18개 중 1개를 의도대로 탈락시켜도 명령은 0으로 끝났습니다. 그래서 [5-1의 결과표](#q5-1)처럼 명령의 종료 코드와 개별 판정을 함께 적었습니다.
 
 <details>
 <summary>핵심 코드 펼치기 · 사실 검토</summary>
@@ -1518,15 +1529,24 @@ return 0
 
 **발표용 답변**
 
-설정 파일에 새로 적은 키, 삭제한 비밀번호, 코드 주변의 이메일과 전화번호가 diff에 남을 수 있습니다. 프로그램은 `.env` 같은 경로를 제외하고 일반 파일 안의 알려진 키와 비밀번호를 가립니다. 기본 안전 모드는 이메일과 한국 휴대전화도 가리고 전송량을 10파일·200줄·24,000자로 제한합니다. 정규식이 사내 식별자까지 알아볼 수는 없으므로 제가 `--preview`로 확인한 뒤 필요하면 전송할 파일을 좁힙니다.
+비밀번호를 지워도 diff의 삭제 줄에는 이전 값이 남습니다. 수정한 줄 주변의 이메일이나 전화번호도 함께 전송될 수 있습니다. 먼저 민감한 파일을 제외하고, 일반 파일에서는 알려진 비밀값을 가립니다. 마지막으로 제가 `--preview`에서 실제 요청 내용을 읽고 전송할 범위를 결정합니다.
 
-**시연과 결과 해설**　[demo.py 88–104행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L88-L104)
+#### PowerShell에서 같은 입력으로 비교하기
 
 ```powershell
 .\demo.ps1 4-2
 ```
 
-**실행 결과 읽는 법**　전송 전 미리보기에서 가상 연락처가 ON에서만 가려지고 비밀번호는 양쪽에서 가려지는지 확인한다. 제외된 파일은 .env.example이다.
+[시연 코드](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/demo.py#L83-L99)는 임시 저장소에 가상 연락처와 비밀번호가 든 README, 제외 대상인 `.env.example`을 만든다. 두 모드에서 `--preview`를 실행한 뒤 전송할 패치와 제외 파일 수를 출력한다. **외부 요청은 두 모드 모두 0회다.**
+
+| 넣어 둔 값 | 안전 모드 ON | 안전 모드 OFF |
+| --- | --- | --- |
+| `.env.example` | 파일 전체 제외 | 파일 전체 제외 |
+| `password = EXAMPLE_VALUE` | `password = [REDACTED]` | `password = [REDACTED]` |
+| `reviewer@example.invalid` | `[EMAIL]` | 원문 표시 |
+| `010-1234-5678` | `[PHONE]` | 원문 표시 |
+
+**결과 읽기**　양쪽 모두 `제외 파일 수 1`이므로 경로 제외가 적용됐다. OFF에서도 비밀번호가 가려진다. 이메일과 전화번호를 비교하면 안전 모드가 추가로 보호하는 값을 확인할 수 있다. OFF 출력에 가상 연락처가 나타나므로 실제 자료로 공개 시연할 때는 주의한다.
 
 <details>
 <summary>4-2 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
@@ -1563,21 +1583,18 @@ index 4cfc626..cf812c8 100644
 
 </details>
 
-| 순서 | 구체적인 입력과 처리 | 코드 |
-| --- | --- | --- |
-| 1. 파일 경로 | `.env.local`, `.ssh/` 아래 파일, `.pem` 등은 경로를 보고 수집 후보에서 제외합니다. | [git_changes.py 95–104행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L95-L104) [git_changes.py 142–145행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L142-L145) |
-| 2. 패치 전체 검사 | 일반 이름의 파일이어도 읽은 패치 안에 개인 키 시작·종료 표식이 있으면 그 파일 전체를 건너뜁니다. 다음 정상 파일은 남은 한도에 포함할 수 있습니다. | [git_changes.py 151–158행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L151-L158) [tests/test_cli.py 168–174행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L168-L174) |
-| 3. 값 치환 | 실행 키와 일치하는 문자열, 비밀번호 할당, 알려진 토큰, URL 인증 정보를 가립니다. 안전 모드에서 이메일과 한국 휴대전화 패턴도 치환합니다. | [git_changes.py 107–120행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L107-L120) |
-| 4. 입력 상한 | ON은 10개·200줄·24,000자, OFF는 25개·600줄·60,000자입니다. 줄 수와 문자 예산은 여러 파일의 diff가 공유합니다. 남은 예산에 한 줄이 들어가지 않으면 그 패치의 나머지를 생략합니다. | [main.py 34–42행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L34-L42) [git_changes.py 148–169행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L148-L169) |
-| 5. 추가 점검 | 파일 경로, 브랜치, 사용자가 입력한 배경에도 마스킹을 적용합니다. `--preview`로 요청 JSON과 생략 표시를 보고 전송 여부를 판단합니다. | [git_changes.py 172–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L172-L184) [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) |
+#### 파일 제외와 값 마스킹은 왜 둘 다 필요한가요?
 
-**4-2에서 보여줄 차이**　두 모드에서 `password = EXAMPLE_VALUE`가 모두 `password = [REDACTED]`가 됩니다. 이메일과 전화는 ON에서만 `[EMAIL]`, `[PHONE]`으로 바뀝니다. 4-2는 짧은 파일로 치환 차이를 시연하고, 별도 테스트는 긴 파일로 200줄과 600줄을 확인합니다. 정규식에 없는 고객 식별자나 사내 비밀은 남을 수 있어 파일 선택과 사람의 확인이 필요합니다. [demo.py 88–104행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L88-L104) [tests/test_cli.py 194–217행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L194-L217)
+| 처리 순서 | 예시와 이유 |
+| --- | --- |
+| 1. [경로 제외](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L95-L104) | `.env.local`, `.ssh/` 아래 파일, `.pem` 등은 파일 단위로 제외한다. |
+| 2. [패치 내용 검사](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L151-L158) | 평범한 파일명이어도 패치에서 개인 키 표식을 발견하면 해당 파일 전체를 건너뛴다. |
+| 3. [값 마스킹](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L107-L120) | 문서나 코드에 섞인 실행 키, 비밀번호 할당, 알려진 토큰, URL 인증 정보를 치환한다. ON이면 이메일과 한국 휴대전화도 가린다. |
+| 4. [분량 제한](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L148-L171) | 여러 파일이 줄 수와 문자 수 한도를 공유한다. [5-3의 실험](#q5-3)에서 동일한 파일이 200줄과 600줄로 제한되는 것을 확인한다. |
 
-**꼬리질문　경로 제외와 값 마스킹을 둘 다 적용하는 이유는 무엇인가요?**
+**꼬리질문　안전 모드를 켜면 바로 보내도 되나요?**
 
-.env처럼 파일 전체가 민감하면 경로에서 먼저 제외합니다. 일반 소스나 JSON에 섞인 값은 파일명만으로 알아낼 수 없습니다. 테스트는 따옴표가 든 가상 비밀번호를 넣고 두 모드 모두에서 마스킹 표시가 생기며 뒤쪽 문자열까지 사라지는지 검사합니다.
-
-**관련 코드와 테스트**　[값 마스킹 · git_changes.py L107–120](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L107-L120) · [경로 제외 · git_changes.py L95–104](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L95-L104) · [따옴표가 든 비밀번호 검사 · tests/test_cli.py L176–182](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L176-L182)
+사내 고객 번호처럼 정규식이 모르는 값은 남을 수 있습니다. `python main.py pr --scope staged --preview`로 파일 경로, 패치, 브랜치, 변경 배경을 확인합니다. 민감한 내용이 남아 있으면 전송을 멈추고 해당 내용을 범위에서 제거한 다음 다시 확인합니다. [요청 데이터 구성](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L172-L184) · [미리보기에서 종료](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/main.py#L72-L80)
 
 <details>
 <summary>핵심 코드 펼치기 · 민감정보 처리</summary>
@@ -1607,23 +1624,28 @@ def sanitize(text: str, api_key: str, safe_mode: bool) -> str:
 
 **발표용 답변**
 
-팀에서 가장 먼저 추가하고 싶은 기능은 기준 브랜치와 비교해 PR 전체를 요약하는 기능입니다. 지금은 기능과 테스트를 각각 커밋한 뒤 작업 트리가 깨끗해지면 변경 0개로 끝납니다. 정작 리뷰를 요청하는 시점에 두 커밋이 모두 빠지므로 이 문제를 먼저 해결하겠습니다. 제안하는 방식은 PR에서 기준 브랜치를 지정한 경우에만 공통 조상부터 현재 커밋까지의 변경을 읽고, 아직 커밋하지 않은 개인 작업은 제외하는 것입니다.
+**PR의 기준 브랜치를 지정해 이미 커밋한 변경까지 요약하는 기능을 먼저 추가하겠습니다.** 지금은 작업을 전부 커밋하면 변경이 없다고 종료할 수 있습니다. 리뷰어에게 보여 줄 기능과 테스트가 입력에서 빠지므로 문장 표현을 다듬기 전에 비교 범위를 해결하겠습니다.
 
-**상세 설명과 코드 근거**
+#### 같은 작업을 두 시점에서 비교하면
 
-**현재 코드로 원인을 설명하는 순서**
+기능 브랜치에서 로그인 오류를 고쳐 커밋하고, 회귀 테스트도 별도 커밋했다고 가정한다.
 
-1. `--scope`의 선택지는 `all`과 `staged`입니다. 여기서 `all`은 현재 미커밋 변경 전체를 뜻합니다. 같은 이름의 명령 `all`은 커밋과 PR을 함께 만드는 출력 선택입니다. [main.py 15–19행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L15-L19)
-2. `read_status`가 현재 작업 트리와 인덱스 상태를 읽고, `main`은 선택된 파일이 없으면 즉시 반환합니다. 따라서 출력 지침만 바꿔도 이미 커밋된 변경은 입력에 들어오지 않습니다. [git_changes.py 81–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L81-L92) [main.py 49–55행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L49-L55)
-3. 현재 `file_diffs`는 미추적 파일, 인덱스, 작업 트리를 비교합니다. 기준 브랜치와 현재 커밋 사이를 읽으려면 이 입력 수집 단계와 조기 종료 조건을 함께 바꿔야 합니다. [git_changes.py 123–139행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L123-L139)
+| 시점 | 현재 `pr --scope all`이 보는 내용 | 제안하는 기준 브랜치 비교 결과 |
+| --- | --- | --- |
+| 두 커밋 직후 작업 폴더가 깨끗함 | 변경 0개로 종료 | 오류 수정과 테스트의 최종 변경 |
+| 그 뒤 개인 메모만 저장함 | 미커밋 메모가 수집 후보 | 두 커밋의 변경만 포함하고 메모 제외 |
 
-**제안한 기능을 검증할 기준**　PR에서 기준 브랜치를 명시한 경우 공통 조상부터 현재 커밋까지의 변경을 읽도록 설계하겠습니다. 두 커밋이 모두 포함되는지, 이후 저장만 한 메모가 섞이지 않는지, 잘못된 기준 브랜치에서는 요청 전에 오류가 나는지 검사하겠습니다. 기존 안전 모드와 제목 검사는 재사용합니다. 이 변경을 먼저 제안하는 이유는 입력에서 빠진 기능은 문장의 어투를 고쳐도 복구할 수 없기 때문입니다.
+#### 현재 코드에서는 왜 빠지나요?
 
-**꼬리질문　기준 브랜치 기능을 넣을 때 기존 사용자를 어떻게 보호할 건가요?**
+1. [명령과 범위](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/main.py#L15-L19)에서 `all` 명령은 커밋과 PR을 **둘 다 출력**한다. `--scope all`은 **미커밋 변경 전체**를 수집한다. 브랜치의 모든 커밋을 뜻하는 옵션은 없다.
+2. [Git 상태 확인](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L81-L92) 후 [선택 파일이 0개면 종료](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/main.py#L49-L55)한다. 이 경우 모델에 요청이 도달하지 않는다.
+3. [파일별 diff 수집](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L123-L139)은 새 파일, 스테이징한 변경, 작업 폴더의 변경을 읽는다. 이미 확정한 두 커밋의 비교는 여기서 수행하지 않는다.
 
-기본 commit의 인덱스 처리와 현재 pr 동작을 유지하고 사용자가 비교 기준을 명시한 경우에만 새 범위를 택하겠습니다. 잘못된 기준 브랜치를 받으면 작업 트리로 임의 전환하지 않고 오류로 알려야 합니다. 그래야 다른 변경이 PR에 섞이는 일을 막을 수 있습니다.
+**개선안과 검증 기준**　현재 구현에는 없는 제안이다. PR에서 기준 브랜치를 명시했을 때만 두 브랜치가 갈라진 공통 조상부터 현재 커밋까지의 최종 차이를 읽는다. 기준이 `main`이면 `git diff main...HEAD`로 비교할 수 있다. 중간에 추가했다가 되돌린 줄은 최종 차이에 남지 않는다.
 
-**관련 코드와 테스트**　[현재 비교 대상 · git_changes.py L133–139](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L133-L139) · [범위 선택과 종료 · main.py L49–55](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L49-L55) · [인덱스 격리 검사 · tests/test_cli.py L139–147](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L139-L147)
+- **기능 검증**　위 두 시점 모두 오류 수정과 테스트가 포함되고 개인 메모는 제외돼야 한다.
+- **오류 검증**　기준 브랜치를 찾을 수 없으면 전송 전에 종료한다. 개인 작업이 섞일 수 있으므로 현재 폴더의 변경으로 자동 전환하지 않는다.
+- **기존 사용자 보호**　기준을 지정하지 않으면 현재 동작을 유지한다. 새 비교 범위에도 기존 민감정보 검사와 제목 제한을 적용한다.
 
 <details>
 <summary>핵심 코드 펼치기 · 팀 적용 우선순위</summary>
@@ -1642,30 +1664,140 @@ return diffs
 
 ## 항목 5 · 보너스 크레딧의 판단 자료
 
-### 5-1. 실제로 어떤 문구를 채택했나요?
+평가 화면의 보너스 항목 하나를 준비하기 위해 증빙을 세 가지 질문으로 나눴다. 아래 5-1~5-3은 발표용 질문이며 크레딧 부여는 평가자가 결정한다.
+
+| 보여줄 내용 | 먼저 열어 볼 자료 | 확인할 결과 |
+| --- | --- | --- |
+| [5-1 실제 적용](#q5-1) | [실제 생성 기록](../README.md#실제-codyssey-실행-결과) | 채택한 커밋 제목, 수정한 PR 제목과 검사 결과 |
+| [5-2 팀 컨벤션](#q5-2) | [기존 이력과 두 출력 비교](../README.md#2-팀-컨벤션-비교) | 영어 제목을 유지하고 유형 접두사를 선택적으로 적용 |
+| [5-3 안전 모드](#q5-3) | [안전 모드 비교 기록](../README.md#3-안전-모드-비교) | 같은 파일 1개에서 200줄과 600줄, 연락처 마스킹 차이 |
+
+<a id="q5-1"></a>
+
+### 5-1. 이전 과제에 실제로 적용했나요? 어떤 문구를 채택하고 수정했나요?
 
 **발표용 답변**
 
-생성된 커밋 제목 `docs: add reviewer quick-check guide to README`는 그대로 썼습니다. PR 제목은 `docs: add reviewer quick-check section to README for T01 candidates`에서 `docs: add T01 reviewer verification guide`로 줄였습니다. 검토 대상 T01을 앞에 제시하고, 경로와 명령은 본문에서 찾을 수 있게 했습니다. 한 요청으로 두 초안을 만든 뒤 사람이 GitHub에 적용한 사례입니다. [두 제목이 생성되는 부분](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L102-L114) · [실제 출력](../README.md#실제-codyssey-실행-결과)
+이전 이미지 과제 A-N-01의 README에 동료가 검증 명령과 예상 결과를 찾을 수 있는 안내를 추가했습니다. AI가 만든 커밋 제목은 그대로 사용했습니다. PR 제목은 대상인 T01을 먼저 보여 주도록 줄였고, 본문에는 직접 확인한 보고서 갱신과 두 검사 명령의 서로 다른 결과를 적었습니다.
 
-### 5-2. 기존 팀 관행과 새로 정한 규칙은 무엇인가요?
+#### 무엇을 어디에 적용했나요?
+
+- **변경 대상**　`codyssey-a-n-01` 저장소의 `docs/reviewer-quick-check` 브랜치에서 README 한 파일을 수정했다. 이미지 후보의 규격과 수동 검수 상태를 확인하는 방법을 설명했다.
+- **생성 방식**　README만 스테이징하고 `all --scope staged --max-files 1 --language en --convention conventional`을 사용했다. 한 번의 `all` 요청에서 두 제목과 PR 본문을 함께 받았다. 초기 초안을 고쳐 다시 요청한 과정까지 포함하면 [생성 기록은 총 3회](../README.md#실제-codyssey-실행-결과)다.
+- **적용 증거**　[적용 커밋 16c3a4d](https://github.com/hollith7-web/codyssey-a-n-01/commit/16c3a4d83ab3263bb5eadf09d6319bbc89c54c53) · [최종 PR #1](https://github.com/hollith7-web/codyssey-a-n-01/pull/1) · [변경 파일](https://github.com/hollith7-web/codyssey-a-n-01/pull/1/files). 이전 저장소는 비공개여서 읽기 권한이 필요하다. 접근할 수 없다면 [이 저장소에 공개한 수정 내역 7개](../README.md#1-이전-미션에-적용한-실제-pr)를 확인한다.
+
+#### AI의 문장을 어디까지 사용했나요?
+
+| 단계 | 실제 제목 | 채택하거나 수정한 이유 |
+| --- | --- | --- |
+| 초기 두 번의 PR 초안 | `docs: add read-only reviewer verification path to README` | `read-only`가 실제 동작과 달라 사용하지 않았다. |
+| 배경을 보강한 뒤 받은 커밋 제목 | `docs: add reviewer quick-check guide to README` | 문서 변경의 대상과 목적이 명확해 그대로 채택했다. |
+| 배경을 보강한 뒤 받은 PR 제목 | `docs: add reviewer quick-check section to README for T01 candidates` | 검토 대상 T01이 맨 뒤에 있어 제목을 직접 줄였다. |
+| 사람이 확정한 PR 제목 | `docs: add T01 reviewer verification guide` | T01과 검증 안내라는 목적을 남겼다. 파일 경로와 실행법은 본문에 배치했다. |
+
+**왜 초안을 다시 생성했나요?**　후보 검사 스크립트의 `write_json` 호출을 확인하니 실행 후 `reports/spec_check.json`이 갱신됐다. ‘읽기 전용’이라는 오해는 제목뿐 아니라 검증 절차에도 영향을 준다. README에 갱신 동작을 적고, 실제 실행 결과를 `--context`에 넣어 다시 요청했다. [입력 배경과 생성 결과](../README.md#실제-codyssey-실행-결과)
+
+#### PR 본문을 검토할 때 가장 중요한 두 숫자는 무엇인가요?
+
+| 직접 실행한 검사 | 종료 코드 | 본문에 구분해 적은 사실 |
+| --- | --- | --- |
+| `check_t01_candidates.py` | `0` | 후보 18개 중 17개 통과. `scene_02__prompt_v1` 한 개는 의도한 `size_mismatch`로 탈락했다. 규격 보고서도 갱신됐다. |
+| `validate_t01_package.py --style-min 6` | `1` | 수동 검수 18건이 남아 패키지 검사를 통과하지 못했다. |
+
+**꼬리질문　후보가 하나 탈락했는데 왜 첫 명령은 성공인가요?**
+
+첫 명령은 규격에 맞지 않는 후보를 찾아 보고하는 작업을 정상적으로 마쳤습니다. 두 번째 명령은 패키지가 검수 조건을 충족하는지 평가합니다. 그래서 PR에는 ‘전부 통과’ 대신 무엇을 검사했고 어떤 항목이 남았는지 적었습니다. [검증 기록](VERIFICATION.md)
+
+<a id="q5-2"></a>
+
+### 5-2. 기존 팀 관행은 어떻게 확인했고 어떤 규칙을 새로 추가했나요?
 
 **발표용 답변**
 
-이전 세 커밋은 Implement 또는 Record로 시작하는 영어 명령형이었습니다. 이를 반영해 영어 제목은 동사로 시작하도록 요청했습니다. 유형을 표시하는 방식은 이번에 추가한 선택 사항입니다. `--convention conventional`이면 모델이 유형을 별도로 제안하고 Python이 허용 목록을 확인합니다. 영어 명령형 여부는 사람이 읽어 확인합니다. [영어 지침과 유형 요청](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L49-L55) · [유형 검사](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L101)
+이전 저장소의 최근 커밋 세 개를 살펴보니 영어 동사로 시작하고 유형 접두사가 없었습니다. 이 형태를 `--language en --convention plain`으로 지원했습니다. 이번 제출에서는 문서 변경임을 표시하려고 `conventional`을 선택해 `docs:`를 붙였습니다. 기존 PR 템플릿이 없어 Why·What·How to Test도 이번에 도입했습니다.
 
-### 5-3. 파일 수와 줄 수 제한을 어떻게 구별했나요?
+#### 기존 관행을 판단한 근거
 
-**발표용 답변**
-
-같은 가상 파일을 대상으로 안전 모드를 켰을 때와 껐을 때 각각 `--max-files 1 --preview`를 적용했습니다. 민감 경로 하나는 제외되고 일반 파일 중 뒤쪽 하나는 한도 때문에 생략됩니다. 그 상태에서 전송 대상 파일 수가 모두 1인데도 줄 수가 200과 600으로 달라지는 것을 확인했습니다. 줄 수에는 diff 헤더와 문맥도 포함됩니다. [테스트 입력과 기대 결과](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L194-L217)
-
-| 평가자가 묻는 질문 | 답변 예시와 확인할 증거 |
+| 커밋 | 확인한 실제 제목 |
 | --- | --- |
-| 이전 미션에 실제로 적용했나요? | A-N-01 저장소의 별도 브랜치에서 평가자가 검증 명령과 기대 결과를 찾을 수 있게 README를 개선했다. 생성된 커밋 제목을 적용했고 PR 제목과 본문은 사실 확인 후 편집했다. 최종 제목은 `docs: add T01 reviewer verification guide`다. 이전 저장소는 비공개이므로 직접 열람에는 읽기 권한이 필요하다. [실제 PR](https://github.com/hollith7-web/codyssey-a-n-01/pull/1) · [공개 저장소의 변경점 7개](../README.md#1-이전-미션에-적용한-실제-pr) |
-| 팀 컨벤션을 어떻게 정하고 검증했나요? | 이전 커밋들의 영어 명령형 제목을 조사했다. `plain`은 유형 접두사를 정리하고, `conventional`은 검증된 유형 하나를 붙인다. 같은 실호출 제목을 두 방식으로 렌더링하면 `add reviewer quick-check guide to README` 앞에 `docs:`가 붙는 차이를 볼 수 있다. [이력과 전후 비교](../README.md#2-팀-컨벤션-비교) |
-| 안전 모드는 어떤 수치로 입증했나요? | 같은 합성 diff와 파일 상한 1개를 사용해 두 모드를 미리보기로 비교했다. ON에서는 200줄, OFF에서는 600줄이 들어갔고 두 실행 모두 요청 0회였다. 이메일·전화와 비밀번호의 처리 차이는 공개 표에서 확인할 수 있다. [정책과 결과](../README.md#3-안전-모드-비교) |
+| `a09ff57` | Implement scene card workflow and record generated candidates |
+| `a9f4445` | Record palette metric correction and v3 rendering revision |
+| `e07ec31` | Record scene briefs and draft review criteria before generation |
 
-**보너스 코드 바로가기**　[두 초안 한 번에 생성 · tests/test_cli.py L234–257](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L234-L257) · [컨벤션 적용 · draft.py L94–101](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L94-L101) · [안전 모드 비교 · tests/test_cli.py L194–217](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L194-L217)
+[이전 저장소 이력](https://github.com/hollith7-web/codyssey-a-n-01/commits/main/)에서 관찰한 세 건을 참고했다. 팀이 문서로 강제한 규칙인지는 확인할 수 없다.
 
-보너스 크레딧은 평가자가 위 증거를 보고 결정한다. 추가 개념 복습과 예상 꼬리질문은 기존 자료에서 이어서 볼 수 있다. [개념 설명과 연습 문답](PEER_REVIEW.md)
+#### 같은 제목을 두 설정으로 출력한 결과
+
+| 설정 | 커밋 제목 |
+| --- | --- |
+| `plain` | `add reviewer quick-check guide to README` |
+| `conventional` | `docs: add reviewer quick-check guide to README` |
+
+한 번 받은 초안을 양쪽 설정으로 다시 출력했다. 입력 문장이 같으므로 `docs:`가 붙는 차이만 확인할 수 있다. 이 비교에서 추가 API 요청은 0회다. [PR 제목까지 포함한 비교표](../README.md#2-팀-컨벤션-비교)
+
+#### 프롬프트와 Python이 각각 어디까지 담당하나요?
+
+1. **AI에 요청**　[언어 지침](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L49-L55)은 영어 제목을 명령형 동사로 시작하도록 요청한다. `conventional`일 때는 [스키마](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L18-L28)에 `change_type`을 추가한다. AI가 제목과 별도로 `docs` 같은 유형을 고른다.
+2. **Python에서 검사**　[render](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L94-L106)는 제안된 유형이 [허용 목록](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L8-L11)에 있는지 검사한다. 허용되지 않은 유형이면 오류를 낸다. [title](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/draft.py#L63-L77)은 제목 앞의 알려진 유형 접두사를 정리하고 선택한 설정에 맞게 조립한다.
+3. **사람이 판정**　문법과 의미는 직접 읽는다. `fix`는 허용된 유형이지만 README 설명만 바꾼 경우 `docs`가 더 적절한지 판단해야 한다.
+
+**꼬리질문　프롬프트로 접두사를 빼라고 하면 충분하지 않나요?**
+
+첫 실호출에서 `plain`을 선택했는데도 `docs: add reviewer quick-check section`이 나왔습니다. 그래서 알려진 접두사를 정리하는 코드를 추가했습니다. 아래 명령은 그때의 제목을 `title`에 넣어 두 설정의 조립 결과를 확인합니다. API 호출은 없습니다.
+
+```powershell
+python -c "from draft import title; t='docs: add reviewer quick-check section'; print(title(t,72,'','',True)); print(title(t,72,'docs: ','',True))"
+```
+
+```text
+add reviewer quick-check section
+docs: add reviewer quick-check section
+```
+
+<a id="q5-3"></a>
+
+### 5-3. 파일 수, diff 줄 수, 민감정보 보호를 어떻게 나눠 검증했나요?
+
+**발표용 답변**
+
+두 모드에 같은 파일 세 개를 넣고 `--max-files 1`로 전송 후보 수를 고정했습니다. 민감 경로 하나는 제외됐고 일반 파일 하나는 개수 제한으로 생략됐습니다. 선택된 파일은 양쪽 다 한 개였지만 실제 요청에 담길 diff는 ON에서 200줄, OFF에서 600줄이었습니다. `--preview`를 사용해 외부 요청 없이 비교했습니다.
+
+#### 세 파일을 넣었는데 왜 한 파일만 남았나요?
+
+| 테스트 입력 | 처리 결과 | 확인한 값 |
+| --- | --- | --- |
+| `.env.local` | 민감 경로라서 수집 후보에서 먼저 제외 | `excluded_files = 1` |
+| `a.txt` | 가상 연락처·비밀번호·DB 주소와 채움 문장 630줄이 있는 파일을 선택 | `files`에 한 파일, `diff_truncated = true` |
+| `b.txt` | 일반 파일이지만 앞에서 파일 한도 1개를 이미 사용 | `omitted_files = 1` |
+
+[테스트 입력과 검증 조건](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/tests/test_cli.py#L194-L216) · [민감 경로 제외와 파일 개수 처리](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L142-L158)
+
+#### 같은 한 파일에서 무엇이 달라졌나요?
+
+| 확인 항목 | 안전 모드 ON | 안전 모드 OFF |
+| --- | --- | --- |
+| 기본 파일 상한 | 10개 | 25개 |
+| 실험에서 지정한 파일 상한 | 1개 | 1개 |
+| 실제 미리보기에 포함된 diff | 200줄 | 600줄 |
+| 전체 패치 문자 예산 | 24,000자 | 60,000자 |
+| 이메일·휴대전화 | `[EMAIL]`, `[PHONE]` | 가상 원문 유지 |
+| 비밀번호·DB 인증값 | 가림 | 가림 |
+| 외부 API 요청 | 0회 | 0회 |
+
+**왜 200줄과 600줄이 나왔나요?**　[main.py](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/main.py#L34-L42)에서 모드별 상한을 정한다. [build_context](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/git_changes.py#L148-L171)는 모든 파일의 패치가 공유하는 줄 수와 남은 문자 수를 계산한다. 실험에는 짧은 줄을 많이 넣어 줄 수 한도에 먼저 도달했다. diff 헤더와 주변 문맥도 줄 수에 포함한다. 긴 문장이 많으면 문자 예산이 먼저 소진될 수 있다.
+
+#### PowerShell 재현 순서
+
+```powershell
+.\demo.ps1 4-2
+python -m unittest discover -s tests -k safety_modes_and_limits -v
+```
+
+1. **첫 명령**은 [4-2](#q4-2)의 짧은 README를 보여 준다. 이메일과 전화번호가 ON에서만 가려지고 비밀번호는 양쪽에서 가려진다.
+2. **두 번째 명령**은 위 세 파일을 임시 저장소에서 만들어 비교한다. 터미널에는 테스트 이름과 `ok`, 마지막에 `OK`가 나온다. 200줄과 600줄은 [테스트가 직접 세어 대조하는 값](https://github.com/hollith7-web/ai-gitgen/blob/fd6d48cf9472849259dd231604dc2f050b81e80b/tests/test_cli.py#L202-L207)이다. 두 패치를 화면에 모두 출력하지 않는다.
+
+**꼬리질문　파일 수만 줄이면 전송량도 충분히 제한되나요?**
+
+한 파일 안에 수만 줄이 들어갈 수 있습니다. 파일 수는 대상의 개수를 제한하고 줄 수와 문자 수는 포함할 패치의 분량을 제한합니다. 가려야 하는 정보는 짧은 한 줄에도 들어갈 수 있으므로 마스킹도 별도로 검사했습니다.
+
+[보너스 증빙 모음](../README.md#보너스-증빙) · [개념 설명과 연습 문답](PEER_REVIEW.md)
