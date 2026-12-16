@@ -8,16 +8,15 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from urllib.error import HTTPError
 
-from ai_api import response_error
+from demo_errors import demonstrate_errors
 from draft import DraftError, bullets, render
 
 ROOT = Path(__file__).resolve().parent
 TOPICS = {
     "1-1": "커밋 제목", "1-2": "PR 제목과 본문", "1-3": "API 키 누락",
     "1-4": "변경 없음", "1-5": "PR 필수 불릿", "1-6": "출력 토큰 상한 비교",
-    "1-7": "제목 길이 제한", "2-4": "인증 실패와 사용 한도", "4-2": "민감정보 마스킹",
+    "1-7": "제목 길이 제한", "2-4": "옵션·Git·인증·서버·응답 오류", "4-2": "민감정보 마스킹",
 }
 GENERATE = {"1-1": "commit", "1-2": "pr", "1-5": "pr", "1-6": "pr", "1-7": "all"}
 
@@ -47,7 +46,7 @@ def generate(command, budget, key):
                    key, allow_limit=budget == 64)
 
 
-def show_topic(topic, command, key, draft):
+def show_topic(topic, command, key, draft, pause=False):
     print(f"\n=== {topic}  {TOPICS[topic]} ===")
     if topic in GENERATE:
         if draft is None:
@@ -80,9 +79,7 @@ def show_topic(topic, command, key, draft):
     elif topic == "1-4":
         run_cli(["commit"])
     elif topic == "2-4":
-        print("[오류 처리 함수 검사] 상태 코드만 입력 · 외부 요청 0회")
-        for status in (401, 429):
-            print(f"HTTP {status}", response_error(HTTPError("", status, "", {}, None)))
+        demonstrate_errors(pause)
     elif topic == "4-2":
         Path(".env.example").write_text("DUMMY_PATH_MARKER\n", encoding="utf-8")
         Path("README.md").write_text("reviewer@example.invalid\n010-1234-5678\npassword = EXAMPLE_VALUE\n",
@@ -170,7 +167,7 @@ def start():
                 if topic != "1-4":
                     Path("README.md").write_text("# 테스트\npython -m unittest discover -s tests\n", encoding="utf-8")
                     subprocess.run(["git", "add", "--", "README.md"], check=True)
-                draft = show_topic(topic, command, key, draft)
+                draft = show_topic(topic, command, key, draft, args.pause)
             finally:
                 os.chdir(original)
     return 0
