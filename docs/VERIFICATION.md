@@ -14,6 +14,10 @@
 | 출력만 제공, 요청 횟수와 보안 | CLI가 Git 인덱스나 작업 파일을 바꾸지 않는지 테스트했다. 터미널에 요청 시도 횟수를 표시하며 안전 모드에서는 경로 제외, 마스킹, 입력 한도를 적용한다. |
 | GitHub 제출과 문서 | [제출 저장소](https://github.com/hollith7-web/ai-gitgen), [구현 브랜치](https://github.com/hollith7-web/ai-gitgen/tree/feat/git-draft-generator), [사용 가이드](../README.md), [동료평가 설명 및 문답](PEER_REVIEW.md). |
 
+## 기본 데모 실측 · 2026-12-16
+
+`python demo.py`를 실행해 같은 임시 README와 배경, 온도 0.2로 Codyssey의 `claude-sonnet-4`에 두 번 요청했다. 800토큰에서는 커밋 제목 24자, PR 제목 31자, Why 2개·What 3개·How to Test 3개를 받았다. 64토큰에서는 출력 한도 도달로 CLI가 종료 코드 1을 반환했다. [첫 응답](PEER_RUBRIC.md#q1-1) · [상한 비교](PEER_RUBRIC.md#q1-6)
+
 ## 실제 Codyssey 요청
 
 이전 미션의 `docs/reviewer-quick-check` 브랜치에서 `README.md`만 스테이징했다. `all --scope staged --max-files 1 --language en --convention conventional`을 실행하면서 변경 배경과 실제 검증 결과를 `--context`로 전달했다. 아래는 마지막 실호출 결과에서 핵심 줄을 발췌한 것이다.

@@ -22,21 +22,25 @@ python demo.py --pause
 | 한 문항만 다시 실행 | `python demo.py 1-3` | `.\demo.ps1 1-3` |
 | 실행 가능한 번호와 옵션 확인 | `python demo.py --help` | Python 명령 사용 |
 
-**기본 데모는 키 없이 실행되며 외부 AI 요청은 0회다.** 임시 Git 저장소에서 실제 CLI를 실행하고 로컬 HTTP 서버가 준비된 응답을 보낸다. 화면에 요청 시도 1회가 표시되면 마지막 `[시연]` 줄에서 로컬 HTTP 횟수와 외부 AI 횟수를 구분해 읽는다. 오류 문항에서는 실제 종료 코드와 예상 코드가 일치하는지 확인한다.
+**기본 데모는 Codyssey의 Claude Sonnet 4를 실제 호출한다.** 현재 PowerShell에 `AI_API_KEY`가 없으면 실행 시 키를 묻는다. 입력은 화면에 표시되지 않는다. 임시 Git 저장소의 예제 README와 변경 배경을 전송하며 API 사용량이 발생한다. 인증이나 통신이 실패하면 오류를 표시하고 중단한다.
+
+- **전체 시연**은 최대 2회다. 1-1에서 `all`로 두 초안을 함께 생성하고 1-2·1-5·1-7에서 같은 응답을 다시 보여준다. 1-6에서 같은 입력의 상한을 800에서 64로 바꿔 한 번 더 요청한다. 다음 실행 때는 새로 생성한다.
+- **개별 실행**은 1-1·1-2·1-5·1-7 각각 1회, 1-6은 최대 2회다. 1-3·1-4·2-4·4-2는 키 누락, 빈 저장소, 오류 메시지, 전송 전 마스킹을 확인하므로 외부 호출이 없다.
+- **실측 결과**　2026-12-16 전체 시연에서 800토큰으로 커밋 제목 24자, PR 제목 31자, Why 2개·What 3개·How to Test 3개가 나왔다. 64토큰에서는 출력 한도로 중단됐다. 생성 문구와 길이는 실행마다 달라질 수 있다.
 
 ### 데모가 있는 9개 문항과 예상 결과
 
-아래 순서대로 진행된다. 문항 번호를 누르면 실행 명령과 해설로 이동한다. 각 문항의 **실제 터미널 출력 펼치기**에서 로컬 실행 기록을 확인할 수 있다. 각 기록은 공통 시작 안내와 Enter 대기 문구를 생략했다.
+아래 순서대로 진행된다. 문항 번호를 누르면 실행 명령과 해설로 이동한다. 각 문항의 **실제 터미널 출력 펼치기**에서 2026-12-16 전체 시연 기록을 확인할 수 있다. 각 기록은 공통 시작 안내와 Enter 대기 문구를 생략했다.
 
 | 문항 | 개별 실행 명령 | 화면에서 보여줄 내용 |
 | --- | --- | --- |
-| [1-1 커밋 메시지](#q1-1) | `python demo.py 1-1` | 변경 요약과 `Commit Message` 아래 한 줄 제목 ‘README에 테스트 실행 명령 추가’ |
+| [1-1 커밋 메시지](#q1-1) | `python demo.py 1-1` | 변경 요약과 `Commit Message` 아래 한 줄 제목 ‘README 추가: 테스트 실행 방법 문서화’ |
 | [1-2 PR 초안](#q1-2) | `python demo.py 1-2` | `PR Title`과 `PR Body` 구획, Why·What·How to Test의 불릿 |
 | [1-3 키 누락](#q1-3) | `python demo.py 1-3` | 변경 1개를 읽은 뒤 키 미설정 오류, 종료 1, 요청 0회 |
 | [1-4 변경 없음](#q1-4) | `python demo.py 1-4` | 변경 0개, ‘변경 사항이 없습니다’ 안내, 종료 0, 요청 0회 |
-| [1-5 PR 형식 검증](#q1-5) | `python demo.py 1-5` | 정상 PR 출력 후 공백과 기호만 들어 있는 Why를 거부하는 오류 |
-| [1-6 토큰 상한 비교](#q1-6) | `python demo.py 1-6` | 온도 0.2에서 서버가 받은 상한 64와 800, 각각 한도 도달과 정상 완료를 가정한 모의 응답 |
-| [1-7 제목 길이 검증](#q1-7) | `python demo.py 1-7` | 100자 입력 두 개를 처리한 뒤 접두사·말줄임표 포함 커밋 72자, PR 80자 |
+| [1-5 PR 형식 검증](#q1-5) | `python demo.py 1-5` | 생성된 PR의 불릿 개수와 별도 빈 Why 검사 |
+| [1-6 토큰 상한 비교](#q1-6) | `python demo.py 1-6` | 온도 0.2에서 실제 생성 결과 비교. 800에서 완료, 64에서 한도 도달 |
+| [1-7 제목 길이 검증](#q1-7) | `python demo.py 1-7` | 실제 제목 길이와 별도 100자 경계 검사 결과인 접두사·말줄임표 포함 커밋 72자, PR 80자 |
 | [2-4 API 오류 처리](#q2-4) | `python demo.py 2-4` | HTTP 401 인증 실패와 429 사용 한도 안내를 차례로 비교 |
 | [4-2 민감정보 보호](#q4-2) | `python demo.py 4-2` | ON에서 이메일·전화 마스킹, OFF에서 가상 연락처 원문. 두 모드 모두 비밀번호 마스킹과 파일 1개 제외 |
 
@@ -47,12 +51,12 @@ python demo.py --pause
 | 설명할 문항 | 발표할 때 함께 보여줄 근거 |
 | --- | --- |
 | [2-1 Git과 API 분리](#q2-1) · [2-2 프롬프트와 출력 분리](#q2-2) | 1-2의 파일 수집 로그에서 PR 출력까지 따라가고, 1-5로 필수 항목 검사 위치를 설명한다. |
-| [2-3 옵션 설계](#q2-3) · [3-1 온도](#q3-1) · [3-2 토큰 상한](#q3-2) | 1-6에서 온도는 고정하고 상한만 바꾼 수신값을 보여준다. 온도를 바꾼 실험 결과는 이 데모에 포함되지 않는다. |
+| [2-3 옵션 설계](#q2-3) · [3-1 온도](#q3-1) · [3-2 토큰 상한](#q3-2) | 1-6에서 온도는 고정하고 상한만 바꾼 실제 요청 결과을 보여준다. 온도를 바꾼 실험 결과는 이 데모에 포함되지 않는다. |
 | [3-3 프롬프트 근거](#q3-3) · [3-4 후처리 선택](#q3-4) | 아래 3절의 `--preview`에서 규칙과 실제 diff를 찾고, 1-7로 제목 길이 조정을 보여준다. |
 | [4-1 사실 검토](#q4-1) · [4-3 팀 적용 우선순위](#q4-3) | 보고서를 갱신하는 명령을 읽기 전용으로 잘못 설명한 PR 사례와 1-4의 깨끗한 작업 트리를 근거로 설명한다. |
 | [보너스 3개](../README.md#보너스-증빙) | 이전 미션 PR 수정 내역, 컨벤션 전후 제목, 안전 모드 200줄·600줄 비교 기록을 제시한다. |
 
-**실제 AI 생성이 필요한 경우** 아래 3절의 키 설정을 마친 뒤 도구 폴더에서 `python demo.py 1-1 --live` 또는 `python demo.py 1-2 --live`를 실행하면 각각 최대 1회 요청한다. `python demo.py 1-6 --live`는 같은 예제 파일로 최대 2회 요청한다. 실시간 생성은 사용량이 발생할 수 있다. 번호 없이 `python demo.py --live`를 실행하면 한 번의 요청으로 커밋과 PR을 함께 생성한다.
+기존 `python demo.py --live` 명령은 한 요청으로 커밋과 PR만 생성한다. 9개 문항을 모두 진행할 때는 `python demo.py`를 사용한다.
 
 ### 1. 어디서 시작하나요?
 
@@ -81,7 +85,7 @@ python demo.py 1-2
 python demo.py 1-3
 ```
 
-시연 프로그램이 임시 Git 저장소와 예제 파일을 준비한다. 키를 등록하거나 직접 파일을 수정할 필요가 없다. CLI는 실제로 실행되고 모델 응답은 로컬 서버에서 받는다. 맨 아래의 `[시연]`에서 실제 종료 코드와 예상값을 비교한다. 1-3에서는 **종료 코드 1, 요청 0회**가 기대 결과다. [시연 가능한 9개 번호와 실행 명령](../README.md#powershell-문항별-시연)
+시연 프로그램이 임시 Git 저장소와 예제 파일을 준비한다. 1-2에서는 실제 Sonnet 4 응답의 제목과 세 절을 확인한다. 1-3에서는 키를 CLI에 전달하지 않아 **종료 코드 1, 요청 0회**가 나온다. [시연 가능한 9개 번호와 실행 명령](../README.md#powershell-문항별-시연)
 
 ### 3. 내 프로젝트의 변경으로 실제 초안을 만들 때
 
@@ -137,43 +141,62 @@ python -m unittest discover -s tests
 
 Git 저장소의 루트에서 `python main.py commit`을 실행하면 터미널의 `Commit Message` 아래에 복사할 제목 한 줄이 나옵니다. 프로그램은 `git status`로 바뀐 파일을 찾고 `git diff`로 추가·삭제한 내용을 읽습니다. 모델이 이 자료로 요약과 제목을 만들면 Python이 길이를 검사해 출력합니다. 저는 이번 커밋에 담을 파일만 설명할 때 `git add` 후 `--scope staged`를 붙이고, 제목을 검토한 뒤 직접 커밋합니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 68–74행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L68-L74)
+**시연과 결과 해설**　[demo.py 42–58행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L42-L58)
 
 ```powershell
 .\demo.ps1 1-1
 ```
 
-**실행 결과 읽는 법**　첫 줄의 변경 1개와 선택 1개가 일치한다. A는 임시 README를 인덱스에 추가했다는 뜻이다. diff 8줄에는 Git 헤더도 들어간다. 변경 요약의 불릿 아래에서 Commit Message를 찾고 바로 다음 한 줄만 복사한다. 마지막에 종료 0과 로컬 HTTP 1회가 표시된다.
+**실행 결과 읽는 법**　전체 실행은 한 번의 all 요청으로 요약과 두 제목, PR 본문을 받는다. 아래는 실제 응답이다. 임시 README에는 테스트 명령만 있어 모델이 쓴 ‘프로젝트 개요’라는 표현은 과장될 수 있다. 적용 전 수정할 사례다. 개별 실행에서는 commit만 요청한다.
 
 <details>
-<summary>1-1 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>1-1 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 1-1  커밋 제목 ===
-
-> main.py commit   [로컬 시연]
+[실제 요청] Codyssey · claude-sonnet-4 · temperature 0.2 · max_tokens 800
+> main.py all --model claude-sonnet-4 --temperature 0.2 --max-tokens 800 --scope staged --context 동료가 테스트 명령을 찾기 쉽게 README에 추가함
 [INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (staged)
        A  'README.md'
 [INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
 [INFO] Codyssey Anthropic Messages API 요청 중…
 [DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
 
 --- 변경 요약 ---
-- README에 테스트 실행 명령 추가
+- README.md 파일 신규 생성으로 프로젝트 개요 및 테스트 실행 방법 문서화
+- unittest discover를 이용한 테스트 명령어를 README에 명시하여 개발자 온보딩 개선
 
 --- Commit Message ---
-README에 테스트 실행 명령 추가
+README 추가: 테스트 실행 방법 문서화
+
+--- PR Title ---
+README 추가: 프로젝트 개요 및 테스트 명령어 안내
+
+--- PR Body ---
+## Why
+- 동료가 테스트 명령을 찾기 쉽게 하기 위해 README에 명시하여 개발자 경험 개선
+- 새로운 기여자가 프로젝트 구조와 테스트 방법을 빠르게 파악할 수 있도록 지원
+
+## What
+- README.md 파일 신규 생성
+- 프로젝트 제목 '테스트' 추가
+- unittest discover 명령어를 이용한 테스트 실행 방법 문서화
+
+## How to Test
+- README.md 파일이 프로젝트 루트에 정상적으로 생성되었는지 확인
+- 문서에 기재된 'python -m unittest discover -s tests' 명령어를 실행하여 테스트가 정상 작동하는지 검증
+- README 내용이 명확하고 오타가 없는지 검토
 ----------------------
 [INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
+[시연] CLI 종료 코드 0
 ```
 
 </details>
 
 1. **어떤 저장소를 읽는가.** `rev-parse --show-toplevel` 결과와 현재 폴더를 비교합니다. 그다음 `status` 출력의 앞 두 글자는 상태로, 뒤는 파일명으로 해석합니다. 파일 사이를 NUL 문자로 구분하므로 이름에 공백이 있어도 파일 하나로 읽습니다. [git_changes.py 81–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L81-L92)
 2. **무엇을 근거로 쓰는가.** 스테이징된 README라면 `git diff --cached`에서 추가한 명령 줄을 읽습니다. 파일명만 봐서는 설치법을 고쳤는지 테스트 명령을 추가했는지 알기 어렵습니다. [git_changes.py 133–139행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L133-L139)
-3. **왜 두 구획이 나오는가.** `summary`는 변경의 핵심을 담은 목록이고 `commit_title`은 그 요약을 바탕으로 만든 문자열입니다. 프로그램이 요약을 불릿으로, 제목을 한 줄로 배치합니다. 예를 들어 1-1에서 복사할 텍스트는 ‘README에 테스트 실행 명령 추가’입니다. [draft.py 18–21행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L21) [draft.py 38–41행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L38-L41) [draft.py 102–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L102-L107)
+3. **왜 두 구획이 나오는가.** `summary`는 변경의 핵심을 담은 목록이고 `commit_title`은 그 요약을 바탕으로 만든 문자열입니다. 프로그램이 요약을 불릿으로, 제목을 한 줄로 배치합니다. 예를 들어 1-1에서 복사할 텍스트는 ‘README 추가: 테스트 실행 방법 문서화’입니다. [draft.py 18–21행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L21) [draft.py 38–41행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L38-L41) [draft.py 102–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L102-L107)
 
 **직접 확인하는 명령**
 
@@ -207,46 +230,38 @@ if command in {"commit", "all"}:
 
 `python main.py pr`을 실행하면 `PR Title` 아래에 최대 80자의 제목이, `PR Body` 아래에 세 절의 본문이 나옵니다. Why는 변경 이유, What은 실제 수정 내용, How to Test는 동료가 확인할 절차입니다. Python이 각 절에 문장이 있는지 확인하고 순서대로 출력합니다. 저는 제목과 본문을 검토한 다음 GitHub PR의 두 입력란에 각각 복사합니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 68–74행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L68-L74)
+**시연과 결과 해설**　[demo.py 50–58행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L50-L58)
 
 ```powershell
 .\demo.ps1 1-2
 ```
 
-**실행 결과 읽는 법**　PR Title 바로 아래 한 줄이 제목이다. PR Body의 Why는 명령을 찾기 어렵다는 배경, What은 README에 추가한 내용, How to Test는 tests 경로를 확인하는 절차다. 각 헤더 아래에 하이픈으로 시작하는 항목이 하나씩 있다. 테스트를 이미 통과했다는 주장과 검토자가 수행할 절차를 구분해 읽는다.
+**실행 결과 읽는 법**　전체 실행에서는 첫 요청에서 생성한 PR을 다시 표시한다. 1-2만 실행하면 pr 요청을 새로 보낸다. 아래 How to Test의 명령은 모델이 제안한 절차이며, 임시 폴더에는 README만 있으므로 실제 테스트는 도구 저장소에서 실행한다.
 
 <details>
-<summary>1-2 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>1-2 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 1-2  PR 제목과 본문 ===
-
-> main.py pr   [로컬 시연]
-[INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
-       A  'README.md'
-[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
-[INFO] Codyssey Anthropic Messages API 요청 중…
-[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
-
---- 변경 요약 ---
-- README에 테스트 실행 명령 추가
-
+[같은 실행에서 받은 Sonnet 응답 재사용 · 추가 요청 0회]
 --- PR Title ---
-README에서 테스트 절차 안내
+README 추가: 프로젝트 개요 및 테스트 명령어 안내
 
 --- PR Body ---
 ## Why
-- 동료가 테스트 명령을 바로 찾도록 돕습니다.
+- 동료가 테스트 명령을 찾기 쉽게 하기 위해 README에 명시하여 개발자 경험 개선
+- 새로운 기여자가 프로젝트 구조와 테스트 방법을 빠르게 파악할 수 있도록 지원
 
 ## What
-- README에 unittest 실행 예시를 추가했습니다.
+- README.md 파일 신규 생성
+- 프로젝트 제목 '테스트' 추가
+- unittest discover 명령어를 이용한 테스트 실행 방법 문서화
 
 ## How to Test
-- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
+- README.md 파일이 프로젝트 루트에 정상적으로 생성되었는지 확인
+- 문서에 기재된 'python -m unittest discover -s tests' 명령어를 실행하여 테스트가 정상 작동하는지 검증
+- README 내용이 명확하고 오타가 없는지 검토
 ----------------------
-[INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
 ```
 
 </details>
@@ -290,28 +305,27 @@ return "\n\n".join(sections) + "\n----------------------", long_commit
 
 전송할 변경이 있는데 `AI_API_KEY`가 비어 있으면 ‘AI_API_KEY 환경변수가 설정되지 않았습니다’라고 출력하고 종료 코드 1로 끝납니다. 요청을 보내기 전에 Python이 검사하므로 시도 횟수는 0회입니다. 키 없이 미리보기를 하거나 선택한 변경이 없을 때는 그보다 먼저 정상 종료합니다. 따라서 이 오류를 보여줄 때는 변경 파일이 있는 상태에서 일반 생성 명령을 실행합니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 75–77행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L75-L77)
+**시연과 결과 해설**　[demo.py 80–81행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L80-L81)
 
 ```powershell
 .\demo.ps1 1-3
 ```
 
-**실행 결과 읽는 법**　변경 1개와 diff 8줄이 먼저 보인다. Git 수집까지 정상적으로 마친 뒤 키 검사에서 멈춘 것이다. ERROR에 AI_API_KEY가 표시되고 로컬 HTTP 0회가 나온다. CLI 종료 1과 예상 1이 일치하면 키가 없는 요청을 전송 전에 막은 것이다.
+**실행 결과 읽는 법**　키를 전달하지 않은 CLI가 변경을 읽은 뒤 오류를 출력한다. 요청 0회와 CLI 종료 1이 기대 결과다.
 
 <details>
-<summary>1-3 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>1-3 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 1-3  API 키 누락 ===
-
-> main.py commit   [로컬 시연]
+> main.py commit
 [INFO] 현재 브랜치: main
 [INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
        A  'README.md'
 [INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
 [ERROR] AI_API_KEY 환경변수가 설정되지 않았습니다. 설정 방법은 README.md를 확인하세요.
 [INFO] AI API 요청 시도: 0회
-[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 0회 | 외부 AI 0회
+[시연] CLI 종료 코드 1
 ```
 
 </details>
@@ -320,7 +334,7 @@ return "\n\n".join(sections) + "\n----------------------", long_commit
 2. 미리보기라면 요청 본문을 보여준 뒤 먼저 끝납니다. 일반 실행에서는 `if not api_key`가 `APIError`를 발생시킵니다. 키가 있더라도 내부 공백이나 허용하지 않는 문자가 있으면 별도 안내를 냅니다. [main.py 76–83행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L76-L83)
 3. `attempts = 1`은 실제 전송 직전에만 실행됩니다. 누락 경로에서는 `except`가 오류를 출력하고 `finally`가 0회를 기록합니다. 그래서 평가 때는 오류 문구와 마지막 횟수를 함께 보여줍니다. [main.py 85–87행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L85-L87) [main.py 94–99행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L94-L99)
 
-시연의 `os.environ.pop`은 데모 프로세스 안에서만 키를 제거합니다. PowerShell에서 사용자의 실제 키를 삭제할 필요가 없습니다. [demo.py 75–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L75-L77)
+시연의 `os.environ.pop`은 데모 프로세스 안에서만 키를 제거합니다. PowerShell에서 사용자의 실제 키를 삭제할 필요가 없습니다. [demo.py 80–81행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L80-L81)
 
 **직접 확인하는 명령**
 
@@ -358,26 +372,25 @@ if not api_key.isascii() or any(not 33 <= ord(char) <= 126 for char in api_key):
 
 선택한 범위에 변경이 없으면 ‘선택한 범위에 변경 사항이 없습니다’라고 표시하고, API 요청 0회와 종료 코드 0으로 끝납니다. 예를 들어 파일을 수정만 하고 `git add`를 하지 않으면 `--scope staged`에서 전체 변경 1개, 선택 0개가 됩니다. 설명할 변경이 없다는 정상 결과이므로 키를 검사하거나 모델에 요약을 요청할 필요가 없습니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 65–67행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L65-L67)
+**시연과 결과 해설**　[demo.py 82–83행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L82-L83)
 
 ```powershell
 .\demo.ps1 1-4
 ```
 
-**실행 결과 읽는 법**　변경과 선택이 모두 0개여서 파일 목록이나 초안 없이 바로 안내가 나온다. 1-3과 마찬가지로 요청은 0회지만 이번에는 종료 0이다. 변경할 일이 없는 정상 상태로 처리한 것이다.
+**실행 결과 읽는 법**　빈 저장소에서 변경 0개, 요청 0회, 종료 0을 확인한다.
 
 <details>
-<summary>1-4 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>1-4 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 1-4  변경 없음 ===
-
-> main.py commit   [로컬 시연]
+> main.py commit
 [INFO] 현재 브랜치: main
 [INFO] Git status 수집 완료: 0개 변경, 0개 선택 (all)
 [INFO] 선택한 범위에 변경 사항이 없습니다.
 [INFO] AI API 요청 시도: 0회
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 0회 | 외부 AI 0회
+[시연] CLI 종료 코드 0
 ```
 
 </details>
@@ -419,64 +432,32 @@ if not selected:
 
 모델에는 Why에 변경 배경, What에 수정 내용, How to Test에 확인 절차를 각각 문장 1–3개로 요청합니다. Python은 세 목록을 이 순서로 읽고, 공백과 기존 목록 기호를 정리한 다음 각 문장 앞에 하이픈을 붙입니다. 문장이 하나도 남지 않은 절이 있으면 그 이름을 표시하고 출력을 중단합니다. 예를 들어 Why에 하이픈만 있으면 오류가 나고, 내용이 있다면 그 이유가 실제 작업 동기와 맞는지는 제가 확인합니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 78–81행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L78-L81)
+**시연과 결과 해설**　[demo.py 59–69행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L59-L69)
 
 ```powershell
 .\demo.ps1 1-5
 ```
 
-**실행 결과 읽는 법**　첫 실행은 세 절의 불릿이 모두 있어 PR 전체를 출력하고 종료 0을 반환한다. 두 번째는 Why에 공백과 기호만 남겨 둔 응답을 받는다. 오류가 Why를 지목하며 완성된 PR 출력 없이 종료 1로 끝난다. 두 번 모두 로컬 HTTP 1회여서 응답을 받은 뒤의 검증에서 차이가 생겼음을 알 수 있다.
+**실행 결과 읽는 법**　실제 응답의 각 절에서 불릿을 센다. 이어서 검증 함수에 공백과 기호만 전달한다. 마지막 거부 메시지는 이 별도 검사에서 나온다.
 
 <details>
-<summary>1-5 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>1-5 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 1-5  PR 필수 불릿 ===
-정상 응답과 Why가 빈 응답을 순서대로 검사합니다.
-
-> main.py pr   [로컬 시연]
-[INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
-       A  'README.md'
-[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
-[INFO] Codyssey Anthropic Messages API 요청 중…
-[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
-
---- 변경 요약 ---
-- README에 테스트 실행 명령 추가
-
---- PR Title ---
-README에서 테스트 절차 안내
-
---- PR Body ---
-## Why
-- 동료가 테스트 명령을 바로 찾도록 돕습니다.
-
-## What
-- README에 unittest 실행 예시를 추가했습니다.
-
-## How to Test
-- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
-----------------------
-[INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
-
-> main.py pr   [로컬 시연]
-[INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
-       A  'README.md'
-[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
-[INFO] Codyssey Anthropic Messages API 요청 중…
-[ERROR] 응답의 Why에 비어 있지 않은 불릿이 필요합니다.
-[INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
+[같은 실행에서 받은 Sonnet 응답 재사용 · 추가 요청 0회]
+Why 2 개
+What 3 개
+How to Test 3 개
+[별도 경계 검사] Why에 공백과 기호만 입력
+예상한 거부 결과: 응답의 Why에 비어 있지 않은 불릿이 필요합니다.
 ```
 
 </details>
 
 1. **헤더를 결정합니다.** `PR_SECTIONS`에는 응답 키와 사람이 읽는 제목이 쌍으로 들어갑니다. 예를 들어 `how_to_test`는 화면에서 `How to Test`로 바뀝니다. `render`는 이 튜플 순서대로 순회합니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 110–113행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L110-L113)
 2. **목록을 검사합니다.** `["* 변경", " ", "2. 경로 확인"]`은 기존 기호와 빈 항목을 정리한 뒤 두 줄로 출력됩니다. 문자열 하나나 숫자가 섞인 배열은 자료형 오류입니다. [draft.py 80–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L88)
-3. **내용을 확인합니다.** 비어 있지 않은 문장이 네 개면 앞 세 개를 출력합니다. `[" ", "-"]`처럼 남는 문장이 없으면 `DraftError`가 납니다. 1-5는 같은 PR에서 `why`만 바꿔 이 차이를 보여 줍니다. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 78–81행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L78-L81)
+3. **내용을 확인합니다.** 비어 있지 않은 문장이 네 개면 앞 세 개를 출력합니다. `[" ", "-"]`처럼 남는 문장이 없으면 `DraftError`가 납니다. 1-5는 실제 응답을 보여준 뒤 빈 목록 검사를 별도로 실행합니다. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 59–69행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L59-L69)
 
 완성된 결과는 `render`가 성공한 뒤에만 출력됩니다. 그래서 마지막 절이 잘못된 경우에도 중간까지 만들어진 PR을 성공 결과로 보여주지 않습니다. [main.py 87–93행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L87-L93)
 
@@ -509,72 +490,57 @@ return "\n".join(items[:3])
 
 **발표용 답변**
 
-같은 변경과 모델, 배경을 유지하고 온도는 0.2로 고정한 채 출력 상한만 64와 800으로 바꿉니다. 먼저 응답이 끝까지 왔는지 확인합니다. 둘 다 완성됐다면 불릿 수와 파일명·명령·기대 결과가 얼마나 구체적으로 들어갔는지 비교합니다. 기본 데모는 로컬 서버가 64에서 중단, 800에서 성공한 상황을 재현합니다. 실제 모델로 두 상한을 비교한 측정값은 아직 없습니다.
+같은 변경과 모델, 배경을 유지하고 온도는 0.2로 고정한 채 출력 상한만 64와 800으로 바꿉니다. 먼저 응답이 끝까지 왔는지 확인합니다. 둘 다 완성됐다면 불릿 수와 파일명·명령·기대 결과가 얼마나 구체적으로 들어갔는지 비교합니다. Sonnet 4 실측에서 800은 두 초안을 완성했고 64는 출력 한도에 도달했습니다. 이 사례에서는 완성 여부를 비교할 수 있었습니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 82–89행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L82-L89)
+**시연과 결과 해설**　[demo.py 70–73행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L70-L73)
 
 ```powershell
 .\demo.ps1 1-6
 ```
 
-**실행 결과 읽는 법**　각 결과의 서버 수신값에서 온도 0.2가 같고 토큰 상한만 64에서 800으로 바뀌었는지 본다. 첫 응답은 한도 도달을 가정해 종료 1과 상한 조정 안내가 나온다. 두 번째는 완성된 PR을 반환해 종료 0이다. 이 시연으로 확인하는 것은 옵션 전달과 응답 처리다. 실서비스에서 64가 항상 실패하거나 800이 항상 성공한다는 뜻은 아니다.
+**실행 결과 읽는 법**　전체 실행에서 먼저 받은 800토큰 응답의 PR과 추가 요청한 64토큰 결과다. 64에서 출력이 끊겨 CLI 종료 1이 나왔다. 데모는 이 한도 오류를 비교 결과로 처리해 다음 문항으로 진행한다.
 
 <details>
-<summary>1-6 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>1-6 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 1-6  출력 토큰 상한 비교 ===
-고정 모의 응답으로 한도 도달과 정상 완료를 재현합니다. 실제 모델 길이 측정은 -Live를 사용하세요.
+[같은 실행에서 받은 Sonnet 응답 재사용 · 추가 요청 0회]
+800 토큰 요청 결과를 기준으로 같은 입력의 상한만 64로 변경합니다.
 
-> main.py pr -temperature 0.2 -max-tokens 64   [로컬 시연]
+README 추가: 프로젝트 개요 및 테스트 명령어 안내
+
+--- PR Body ---
+## Why
+- 동료가 테스트 명령을 찾기 쉽게 하기 위해 README에 명시하여 개발자 경험 개선
+- 새로운 기여자가 프로젝트 구조와 테스트 방법을 빠르게 파악할 수 있도록 지원
+
+## What
+- README.md 파일 신규 생성
+- 프로젝트 제목 '테스트' 추가
+- unittest discover 명령어를 이용한 테스트 실행 방법 문서화
+
+## How to Test
+- README.md 파일이 프로젝트 루트에 정상적으로 생성되었는지 확인
+- 문서에 기재된 'python -m unittest discover -s tests' 명령어를 실행하여 테스트가 정상 작동하는지 검증
+- README 내용이 명확하고 오타가 없는지 검토
+----------------------
+
+[실제 요청] Codyssey · claude-sonnet-4 · temperature 0.2 · max_tokens 64
+> main.py all --model claude-sonnet-4 --temperature 0.2 --max-tokens 64 --scope staged --context 동료가 테스트 명령을 찾기 쉽게 README에 추가함
 [INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
+[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (staged)
        A  'README.md'
 [INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
 [INFO] Codyssey Anthropic Messages API 요청 중…
 [ERROR] 응답이 출력 한도에서 끊겼습니다. --max-tokens를 늘려 다시 실행하세요.
 [INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
-서버 수신값  temperature=0.2  max_tokens=64
-
-> main.py pr -temperature 0.2 -max-tokens 800   [로컬 시연]
-[INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
-       A  'README.md'
-[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
-[INFO] Codyssey Anthropic Messages API 요청 중…
-[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
-
---- 변경 요약 ---
-- README에 테스트 실행 명령 추가
-
---- PR Title ---
-README에서 테스트 절차 안내
-
---- PR Body ---
-## Why
-- 동료가 테스트 명령을 바로 찾도록 돕습니다.
-
-## What
-- README에 unittest 실행 예시를 추가했습니다.
-
-## How to Test
-- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
-----------------------
-[INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
-서버 수신값  temperature=0.2  max_tokens=800
+[시연] CLI 종료 코드 1
 ```
 
 </details>
 
-| 단계 | 비교 방법 | 판정 근거 |
-| --- | --- | --- |
-| 입력 고정 | 같은 임시 README, `pr`, 온도 0.2를 사용하고 상한만 64와 800으로 바꿉니다. | [demo.py 68–69행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L68-L69) [demo.py 82–89행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L82-L89) |
-| 값 전달 확인 | 서버가 받은 본문에서 `temperature`와 `max_tokens`를 읽습니다. 명령에 입력한 값이 HTTP 본문까지 도착했는지 확인합니다. | [tests/test_cli.py 20–33행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L20-L33) [ai_api.py 60–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L60-L70) |
-| 응답 판정 | 64의 모의 응답은 `stop_reason=max_tokens`이고 800의 모의 응답은 완성된 JSON입니다. 전자는 오류, 후자는 PR 세 절이 나와야 합니다. | [ai_api.py 38–52행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L38-L52) [demo.py 84–89행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L84-L89) |
-
-**실제 비교 시연**　키를 설정한 뒤 `python demo.py 1-6 --live`를 실행하면 같은 임시 README와 배경으로 최대 두 번 요청합니다. 첫 응답이 한도에 걸리면 800으로 이어가고, 인증 등 다른 오류가 나면 중단합니다. 두 응답이 완성되면 불릿 수와 함께 파일명·실행 명령·기대 결과가 실제로 명시됐는지 비교합니다. 기존 실호출 세 건은 모두 온도 0.2와 상한 800을 사용했으므로 두 상한의 실측 비교는 남아 있습니다. [demo.py 110–130행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L110-L130)
+**실제 비교 조건**　전체 시연은 all, 개별 1-6은 pr로 실행한다. 각 비교에서 온도 0.2, 모델, 스테이징한 README와 배경은 동일하다. 800에서 먼저 완성된 결과를 확인하고 64로 다시 요청한다. 두 응답이 모두 완료된 경우에만 불릿 수와 구체적인 검증 방법을 비교한다. [demo.py 42–47행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L42-L47) · [demo.py 70–73행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L70-L73)
 
 **스테이징한 변경이 있을 때 전송 전 설정을 비교하는 명령**
 
@@ -616,53 +582,24 @@ def request_payload(*, model: str, temperature: float, max_tokens: int, instruct
 
 Python이 제목을 한 줄로 정리하고 접두사까지 포함해 길이를 셉니다. 커밋은 51–72자에서 안내만 하고 72자를 넘으면 줄입니다. PR 제목은 80자를 넘으면 줄입니다. 두 경우 모두 말줄임표까지 상한에 포함합니다. PR 본문은 Why·What·How to Test 순서로 각각 유효한 불릿 1–3개를 출력하고, 비어 있는 절이 있으면 오류를 냅니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 90–98행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L90-L98)
+**시연과 결과 해설**　[demo.py 74–79행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L74-L79)
 
 ```powershell
 .\demo.ps1 1-7
 ```
 
-**실행 결과 읽는 법**　100자짜리 가와 나를 넣어 두 제목의 경계를 쉽게 확인한다. docs: 접두사와 맨 끝의 …까지 포함해 마지막 두 줄이 각각 72자와 80자다. 커밋은 50자 권장 안내가 떠도 종료 0이다. 좁은 터미널에서 제목이 화면 두 줄에 걸쳐 보이면 아래 길이 계산 결과를 확인한다.
+**실행 결과 읽는 법**　실제 생성된 커밋 제목과 PR 제목은 각각 24자와 31자였다. 이어서 제목 함수에 100자를 넣어 상한을 별도로 검증한다.
 
 <details>
-<summary>1-7 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>1-7 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 1-7  제목 길이 제한 ===
-입력 제목은 각각 100자입니다. 접두사와 말줄임표를 포함해 계산합니다.
-
-> main.py all --convention conventional   [로컬 시연]
-[INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
-       A  'README.md'
-[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
-[INFO] Codyssey Anthropic Messages API 요청 중…
-[DONE] 초안 생성 완료. 내용을 검토한 뒤 적용하세요.
-[INFO] 커밋 제목이 권장 길이 50자를 넘습니다. 최대 길이는 72자입니다.
-
---- 변경 요약 ---
-- README에 테스트 실행 명령 추가
-
---- Commit Message ---
-docs: 가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가…
-
---- PR Title ---
-docs: 나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나나…
-
---- PR Body ---
-## Why
-- 동료가 테스트 명령을 바로 찾도록 돕습니다.
-
-## What
-- README에 unittest 실행 예시를 추가했습니다.
-
-## How to Test
-- README의 명령이 tests 디렉터리를 지정하는지 확인합니다.
-----------------------
-[INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 1회 | 외부 AI 0회
-Commit Message  72자 / 최대 72자
-PR Title  80자 / 최대 80자
+[같은 실행에서 받은 Sonnet 응답 재사용 · 추가 요청 0회]
+Commit Message  README 추가: 테스트 실행 방법 문서화  (24/72자)
+[별도 경계 검사] 100자 입력 → 72자
+PR Title  README 추가: 프로젝트 개요 및 테스트 명령어 안내  (31/80자)
+[별도 경계 검사] 100자 입력 → 80자
 ```
 
 </details>
@@ -670,7 +607,7 @@ PR Title  80자 / 최대 80자
 | 입력 예시 | 출력과 이유 | 코드 |
 | --- | --- | --- |
 | 커밋 최종 길이 50자와 51자 | `len(commit) > 50`이므로 51자부터 안내가 나옵니다. 51자 제목도 그대로 사용할 수 있습니다. | [draft.py 104–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L107) [main.py 89–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L89-L92) |
-| 공백 없는 100자와 `docs: ` | 접두사 6자와 말줄임표 1자를 빼면 커밋 65자, PR 73자를 내용에 쓸 수 있습니다. 합치면 72자와 80자입니다. | [draft.py 72–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L72-L77) [demo.py 90–98행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L90-L98) |
+| 공백 없는 100자와 `docs: ` | 접두사 6자와 말줄임표 1자를 빼면 커밋 65자, PR 73자를 내용에 쓸 수 있습니다. 합치면 72자와 80자입니다. | [draft.py 72–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L72-L77) [demo.py 74–79행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L74-L79) |
 | 제목 중간의 개행·여러 공백 | `split()`으로 낱말을 나누고 공백 한 개로 다시 붙입니다. 터미널 너비 때문에 보이는 줄바꿈과 실제 개행을 구별합니다. | [draft.py 59–66행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L59-L66) |
 | 본문 배열에 유효한 문장이 네 개 | 정리한 앞 세 개를 출력합니다. 유효한 문장이 하나도 없으면 해당 절에서 중단합니다. | [draft.py 80–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L91) |
 
@@ -855,39 +792,22 @@ if not 1 <= max_files <= files_limit or not 1 <= max_lines <= lines_limit:
 
 사용자가 무엇을 고쳐야 할지 알 수 있게 실패한 단계별로 메시지를 나눴습니다. 키 누락은 전송 전 검사에서 끝나므로 요청 0회입니다. 요청 후 401이면 키 유효성, 429면 사용량과 요청 빈도, 시간 초과면 연결 상태를 확인합니다. 이 경우 CLI는 오류를 출력하고 종료 코드 1을 반환합니다. 시간 초과 때도 서버가 이미 처리했을 수 있어 자동 재시도를 생략했습니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 99–101행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L99-L101)
+**시연과 결과 해설**　[demo.py 84–87행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L84-L87)
 
 ```powershell
 .\demo.ps1 2-4
 ```
 
-**실행 결과 읽는 법**　첫 요청은 401로 키 유효성을 확인하라는 안내를, 두 번째 요청은 429로 빈도나 사용 한도를 확인하라는 안내를 받는다. 각각 종료 1, 로컬 HTTP 1회다. 1-3의 키 누락은 전송 전 오류여서 요청이 0회였다는 차이가 있다. 이 데모에서는 두 상태 코드를 로컬 서버가 반환한다.
+**실행 결과 읽는 법**　상태 코드 401과 429를 오류 설명 함수에 직접 전달한다. 실제 키를 무효화하거나 사용 한도를 소진하지 않고 각 안내 문구를 확인한다.
 
 <details>
-<summary>2-4 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>2-4 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 2-4  인증 실패와 사용 한도 ===
-
-> main.py pr   [로컬 시연]
-[INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
-       A  'README.md'
-[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
-[INFO] Codyssey Anthropic Messages API 요청 중…
-[ERROR] API 요청 실패 (HTTP 401). 인증 실패. AI_API_KEY가 유효한 Codyssey 가상 키인지 확인하세요.
-[INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
-
-> main.py pr   [로컬 시연]
-[INFO] 현재 브랜치: main
-[INFO] Git status 수집 완료: 1개 변경, 1개 선택 (all)
-       A  'README.md'
-[INFO] Git diff 수집 완료: 전송 대상 1개, diff 8줄 (안전 모드 ON, 민감 경로/내용 제외 0개, 파일 한도 초과 0개)
-[INFO] Codyssey Anthropic Messages API 요청 중…
-[ERROR] API 요청 실패 (HTTP 429). 요청 빈도 제한 또는 API 사용 한도에 도달했습니다.
-[INFO] AI API 요청 시도: 1회
-[시연] 종료 코드 1 (예상 1) | 로컬 HTTP 1회 | 외부 AI 0회
+[오류 처리 함수 검사] 상태 코드만 입력 · 외부 요청 0회
+HTTP 401 인증 실패. AI_API_KEY가 유효한 Codyssey 가상 키인지 확인하세요.
+HTTP 429 요청 빈도 제한 또는 API 사용 한도에 도달했습니다.
 ```
 
 </details>
@@ -985,7 +905,7 @@ cli.add_argument("-max-tokens", "--max-tokens", type=int, default=800, help="출
 3. **전송**　`request_payload(max_tokens=args.max_tokens, …)`로 넘긴 값이 요청 JSON의 `"max_tokens"`에 들어간다. [함수 호출](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L74-L75) · [요청 본문](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L60-L70)
 4. **응답**　서버가 `stop_reason="max_tokens"`를 보내면 잘린 초안의 출력을 중단하고 상한을 늘리도록 안내한다. [응답 검사](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L38-L46)
 
-**데모에서 64도 나오는 이유**　1-6은 비교를 위해 64와 800을 각각 명시한다. 기본값 자체는 [2-3의 옵션 생략 실험](#q2-3)으로 확인한다. [로컬 비교값](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/demo.py#L84-L89) · [실시간 비교값](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/demo.py#L115-L119)
+**데모에서 64도 나오는 이유**　기본값 800과 작은 상한 64의 차이를 보기 위해 두 값을 명시한다. [기본값 확인](#q2-3) · [demo.py 42–47행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L42-L47) · [demo.py 70–73행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L70-L73)
 
 **코드에서 확인할 부분**　`max_tokens`는 모델이 한 응답에서 생성할 수 있는 토큰의 상한입니다. 예를 들어 `all`에는 요약, 커밋 제목, PR 제목, Why·What·How to Test 세 배열이 필요합니다. 사람 눈에 보이는 문장 외에 JSON의 필드명과 괄호도 출력에 포함됩니다. 상한이 작으면 마지막 절이나 닫는 괄호가 나오기 전에 응답이 끝날 수 있습니다. [draft.py 18–28행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L28)
 
@@ -1155,12 +1075,12 @@ if language == "en":
 | 최대 길이 | 커밋은 72, PR은 80에서 접두사 길이를 뺍니다. 내용이 남은 칸보다 길 때만 끝의 `…` 한 칸을 확보합니다. | 72자 커밋은 유지하고 73자 커밋은 줄입니다. [draft.py 72–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L72-L77) [draft.py 104–109행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L109) |
 | 권장 길이 | 최종 커밋에 `len(commit) > 50`을 적용합니다. 참이면 안내를 출력하고 제목은 유지합니다. | 50자는 안내 없음, 51자는 안내와 함께 성공. [draft.py 104–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L107) [main.py 88–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L88-L92) |
 | 불릿 자료형과 기호 | 문자열 배열인지 확인하고 각 문장 앞의 기존 목록 기호와 공백을 정리합니다. 비어 있는 항목은 건너뛰고 하이픈을 하나 붙입니다. | `["* 검증", " ", "2. 문서 확인"]` → 두 불릿. `["검증", 3]`은 거부합니다. [draft.py 80–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L88) |
-| 불릿 개수 | 유효한 문장이 없으면 해당 절의 이름을 포함한 오류를 냅니다. 남는 문장이 네 개 이상이면 앞 세 개만 씁니다. | `why=["-", " "]` → Why 오류. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 78–81행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L78-L81) |
+| 불릿 개수 | 유효한 문장이 없으면 해당 절의 이름을 포함한 오류를 냅니다. 남는 문장이 네 개 이상이면 앞 세 개만 씁니다. | `why=["-", " "]` → Why 오류. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 59–69행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L59-L69) |
 | PR 절 순서 | 응답 객체의 키 순서와 관계없이 `PR_SECTIONS`를 반복하며 고정 헤더와 본문을 결합합니다. | `what`이 먼저 와도 Why → What → How to Test 순입니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 110–113행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L110-L113) |
 
 #### ② 100자 입력이 실제로 어떻게 72자가 되나요?
 
-1-7은 공백 없는 100자와 `change_type="docs"`를 사용합니다. 접두사 `docs: `는 공백을 포함해 6자입니다. [demo.py 90–98행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L90-L98)
+1-7은 별도 경계 검사에서 공백 없는 100자에 docs 접두사를 적용합니다. 접두사 `docs: `는 공백을 포함해 6자입니다. [demo.py 74–79행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L74-L79)
 
 ```text
 커밋  72 - 6 = 66칸    → 내용 65자 + … 1자 + 접두사 6자 = 72자
@@ -1267,21 +1187,21 @@ return 0
 
 설정 파일에 새로 적은 키, 삭제한 비밀번호, 코드 주변의 이메일과 전화번호가 diff에 남을 수 있습니다. 프로그램은 `.env` 같은 경로를 제외하고 일반 파일 안의 알려진 키와 비밀번호를 가립니다. 기본 안전 모드는 이메일과 한국 휴대전화도 가리고 전송량을 10파일·200줄·24,000자로 제한합니다. 정규식이 사내 식별자까지 알아볼 수는 없으므로 제가 `--preview`로 확인한 뒤 필요하면 전송할 파일을 좁힙니다.
 
-**시연과 결과 해설**　[시연 조건 확인 · demo.py 102–107행](https://github.com/hollith7-web/ai-gitgen/blob/1ecbcea647df0b23c0b9a616e8d67b1eb3c31551/demo.py#L102-L107)
+**시연과 결과 해설**　[demo.py 88–104행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L88-L104)
 
 ```powershell
 .\demo.ps1 4-2
 ```
 
-**실행 결과 읽는 법**　첫 패치의 [EMAIL]과 [PHONE]이 두 번째 패치에서는 가상 이메일과 전화번호로 보인다. password 값은 양쪽 모두 [REDACTED]로 남는다. 제외 파일 수 1은 .env.example을 걸러낸 결과다. 두 실행 모두 요청 0회다. diff에서 줄 앞의 마이너스는 삭제, 플러스는 추가를 나타내며 파일 해시는 Git 환경에 따라 달라질 수 있다.
+**실행 결과 읽는 법**　전송 전 미리보기에서 가상 연락처가 ON에서만 가려지고 비밀번호는 양쪽에서 가려지는지 확인한다. 제외된 파일은 .env.example이다.
 
 <details>
-<summary>4-2 실제 터미널 출력 펼치기 · 로컬 시연</summary>
+<summary>4-2 실제 터미널 출력 펼치기 · 전체 시연 기록</summary>
 
 ```text
 === 4-2  민감정보 마스킹 ===
-
-> main.py all --preview --safe-mode   [로컬 시연]
+> main.py all --preview --safe-mode
+[시연] CLI 종료 코드 0
 diff --git a/README.md b/README.md
 index 4cfc626..cf812c8 100644
 --- a/README.md
@@ -1293,9 +1213,8 @@ index 4cfc626..cf812c8 100644
 +[PHONE]
 +password = [REDACTED]
 제외 파일 수 1
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 0회 | 외부 AI 0회
-
-> main.py all --preview --no-safe-mode   [로컬 시연]
+> main.py all --preview --no-safe-mode
+[시연] CLI 종료 코드 0
 diff --git a/README.md b/README.md
 index 4cfc626..cf812c8 100644
 --- a/README.md
@@ -1307,7 +1226,6 @@ index 4cfc626..cf812c8 100644
 +010-1234-5678
 +password = [REDACTED]
 제외 파일 수 1
-[시연] 종료 코드 0 (예상 0) | 로컬 HTTP 0회 | 외부 AI 0회
 ```
 
 </details>
@@ -1320,7 +1238,7 @@ index 4cfc626..cf812c8 100644
 | 4. 입력 상한 | ON은 10개·200줄·24,000자, OFF는 25개·600줄·60,000자입니다. 줄 수와 문자 예산은 여러 파일의 diff가 공유합니다. 남은 예산에 한 줄이 들어가지 않으면 그 패치의 나머지를 생략합니다. | [main.py 34–42행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L34-L42) [git_changes.py 148–169행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L148-L169) |
 | 5. 추가 점검 | 파일 경로, 브랜치, 사용자가 입력한 배경에도 마스킹을 적용합니다. `--preview`로 요청 JSON과 생략 표시를 보고 전송 여부를 판단합니다. | [git_changes.py 172–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L172-L184) [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) |
 
-**4-2에서 보여줄 차이**　두 모드에서 `password = EXAMPLE_VALUE`가 모두 `password = [REDACTED]`가 됩니다. 이메일과 전화는 ON에서만 `[EMAIL]`, `[PHONE]`으로 바뀝니다. 4-2는 짧은 파일로 치환 차이를 시연하고, 별도 테스트는 긴 파일로 200줄과 600줄을 확인합니다. 정규식에 없는 고객 식별자나 사내 비밀은 남을 수 있어 파일 선택과 사람의 확인이 필요합니다. [demo.py 102–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L102-L107) [tests/test_cli.py 194–217행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L194-L217)
+**4-2에서 보여줄 차이**　두 모드에서 `password = EXAMPLE_VALUE`가 모두 `password = [REDACTED]`가 됩니다. 이메일과 전화는 ON에서만 `[EMAIL]`, `[PHONE]`으로 바뀝니다. 4-2는 짧은 파일로 치환 차이를 시연하고, 별도 테스트는 긴 파일로 200줄과 600줄을 확인합니다. 정규식에 없는 고객 식별자나 사내 비밀은 남을 수 있어 파일 선택과 사람의 확인이 필요합니다. [demo.py 88–104행](https://github.com/hollith7-web/ai-gitgen/blob/4554c5aeab3c64dc0ab12baf5bb2aa2c914f4637/demo.py#L88-L104) [tests/test_cli.py 194–217행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L194-L217)
 
 **꼬리질문　경로 제외와 값 마스킹을 둘 다 적용하는 이유는 무엇인가요?**
 
