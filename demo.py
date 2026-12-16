@@ -59,12 +59,14 @@ def show_topic(topic, command, key, draft):
         if topic == "1-5":
             for heading in ("Why", "What", "How to Test"):
                 section = draft.split(f"## {heading}\n", 1)[1].split("\n\n", 1)[0]
-                print(heading, sum(line.startswith("- ") for line in section.splitlines()), "개")
-            print("[별도 경계 검사] Why에 공백과 기호만 입력")
+                count = sum(line.startswith("- ") for line in section.splitlines())
+                print(f"{heading} 불릿 {count}개")
+            invalid_why = [" ", "-"]
+            print(f"[검증용 입력] Why = {json.dumps(invalid_why)}")
             try:
-                bullets([" ", "-"], "Why", "", True)
+                bullets(invalid_why, "Why", "", True)
             except DraftError as exc:
-                print("예상한 거부 결과:", exc)
+                print(f"[검증 거부] {type(exc).__name__}: {exc}")
             else:
                 raise RuntimeError("빈 Why 검증 실패")
         elif topic == "1-6":
