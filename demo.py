@@ -11,7 +11,7 @@ import tempfile
 from urllib.error import HTTPError
 
 from ai_api import response_error
-from draft import DraftError, bullets, title
+from draft import DraftError, bullets, render
 
 ROOT = Path(__file__).resolve().parent
 TOPICS = {
@@ -74,11 +74,7 @@ def show_topic(topic, command, key, draft):
             print(draft.split("--- PR Title ---", 1)[1].split("[INFO]")[0])
             generate(command, 64, key)
         elif topic == "1-7":
-            for label, limit in (("Commit Message", 72), ("PR Title", 80)):
-                value = draft.split(f"--- {label} ---\n", 1)[1].splitlines()[0]
-                print(f"{label}  {value}  ({len(value)}/{limit}자)")
-                boundary = title("가" * 100, limit, "docs: ", "", True)
-                print(f"[별도 경계 검사] 100자 입력 → {len(boundary)}자")
+            show_title_checks(draft)
     elif topic == "1-3":
         run_cli(["commit"], expected=1)
     elif topic == "1-4":
@@ -104,6 +100,43 @@ def show_topic(topic, command, key, draft):
                     "[REDACTED]" not in patch or "EXAMPLE_VALUE" in log or context["excluded_files"] != 1):
                 raise RuntimeError("마스킹 또는 경로 제외 확인 실패")
     return draft
+
+
+def show_title_checks(draft):
+    rules = (("커밋", "Commit Message", 72), ("PR", "PR Title", 80))
+    print("\n[Sonnet 초안] 터미널에 출력된 제목 길이 확인")
+    for name, label, limit in rules:
+        value = draft.split(f"--- {label} ---\n", 1)[1].splitlines()[0]
+        print(f"{name} 제목 ({len(value)}/{limit}자)  {value}")
+        if not 0 < len(value) <= limit:
+            raise RuntimeError(f"{name} 제목 길이 위반")
+
+    print("\n[길이 초과 검사] ‘가’를 100번 반복한 검사용 제목을 두 제목에 똑같이 넣습니다.")
+    print("실제 출력 함수 render()에 docs 유형을 지정합니다. 추가 API 요청은 0회입니다.")
+    sample = "가" * 100
+    print(f"입력 원문 ({len(sample)}자)  {sample}")
+    print("상한에서 접두사와 … 자리를 먼저 뺍니다. 이번 원문은 공백이 없어 남은 칸만큼 자릅니다.")
+    data = {
+        "summary": ["제목 길이 검사"], "change_type": "docs",
+        "commit_title": sample, "pr_title": sample,
+        "why": ["길이 초과 확인"], "what": ["긴 제목 입력"], "how_to_test": ["출력 비교"],
+    }
+    output, warned = render(data, "all", "conventional", "", True)
+    for name, label, limit in rules:
+        value = output.split(f"--- {label} ---\n", 1)[1].splitlines()[0]
+        prefix = "docs: "
+        keep = limit - len(prefix) - 1
+        print(f"\n[{name} 제목] 최대 {limit}자")
+        print(f"기대값  접두사 'docs: ' {len(prefix)}자 + 본문 {keep}자 + 말줄임표 1자")
+        print(f"실제 출력 ({len(value)}자)  {value}")
+        if len(value) > limit:
+            raise RuntimeError(f"[실패] {name} 제목이 상한을 {len(value) - limit}자 초과했습니다.")
+        if value != prefix + sample[:keep] + "…":
+            raise RuntimeError(f"{name} 제목의 접두사, 본문 또는 말줄임표가 기대값과 다릅니다.")
+        print(f"[통과] 원문에서 {len(sample) - keep}자를 덜어내고 끝에 …을 붙여 총 {limit}자입니다.")
+    if not warned:
+        raise RuntimeError("커밋 제목의 50자 초과 안내 누락")
+    print("[통과] 커밋 제목이 권장 길이 50자를 넘어 안내 조건도 충족했습니다.")
 
 
 def start():
