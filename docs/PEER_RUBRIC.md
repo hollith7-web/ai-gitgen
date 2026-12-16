@@ -2,6 +2,15 @@
 
 ## 처음 실행하는 방법 · Windows PowerShell
 
+**발표자 PC의 프로젝트 폴더**는 `C:\Users\Adohi\Documents\Codex\2026-12-08\new-chat-3\outputs\ai-gitgen`이다.
+
+발표자 PC에서는 PowerShell을 열고 아래 두 줄을 붙여 넣으면 프로젝트 폴더로 이동한 뒤 1-1 커밋 제목 시연이 시작된다. 다음 문항부터는 두 번째 줄의 번호만 바꿔 실행한다.
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\Adohi\Documents\Codex\2026-12-08\new-chat-3\outputs\ai-gitgen'
+python demo.py 1-1
+```
+
 ### 1. 어디서 시작하나요?
 
 **이미 프로젝트가 있다면** 파일 탐색기에서 `main.py`, `demo.py`, `demo.ps1`이 함께 보이는 **ai-gitgen 폴더**를 연다. 탐색기 주소 표시줄에 `powershell`을 입력하고 Enter를 누르면 그 폴더에서 PowerShell이 열린다. 이 문서가 있는 `docs` 폴더에서는 한 단계 위로 이동한다.
