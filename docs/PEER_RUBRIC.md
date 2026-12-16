@@ -120,7 +120,7 @@ Remove-Item Env:AI_API_KEY
 python -m unittest discover -s tests
 ```
 
-각 문항의 **코드 바로가기**를 누르면 제출 커밋의 해당 줄이 강조된다. **핵심 코드 펼치기**에서 첫 번째 링크의 코드를 바로 읽을 수도 있다.
+답변 속 파일명과 행 번호를 누르면 해당 코드가 GitHub에서 강조된다. 문항 끝의 **핵심 코드 펼치기**를 열면 이 페이지에서 바로 읽을 수 있다.
 
 - [1-1 커밋 제목](#q1-1) · [1-2 PR 출력](#q1-2) · [1-3 키 누락](#q1-3) · [1-4 변경 없음](#q1-4) · [1-5 PR 세 섹션](#q1-5) · [1-6 옵션 비교](#q1-6) · [1-7 길이 경계](#q1-7)
 - [2-1 Git과 HTTP 분리](#q2-1) · [2-2 프롬프트와 렌더링](#q2-2) · [2-3 실험 재현](#q2-3) · [2-4 오류 처리](#q2-4)
@@ -165,11 +165,13 @@ README에 테스트 실행 명령 추가
 
 </details>
 
-**답변 예시**　“변경이 있는 Git 저장소의 루트에서 `commit`을 실행합니다. 먼저 어떤 파일을 선택했는지 확인하고, 성공하면 터미널의 `--- Commit Message ---` 바로 아래 한 줄을 커밋 제목으로 복사합니다. 실제 제출에 사용한 제목은 `docs: add reviewer quick-check guide to README`였습니다.”
+**답변 예시**　저는 커밋할 파일을 먼저 git add로 골라 놓고 `python main.py commit --scope staged`를 실행합니다. Git이 알려 준 파일 목록과 실제 추가·삭제 줄을 함께 보내고, 모델이 요약한 핵심 동작을 제목 한 줄로 받습니다. 화면에서 Commit Message 아래 한 줄을 복사하면 됩니다.
 
-도구 자체의 저장소에서 실행할 명령은 `python -X utf8 main.py commit`이다. 다른 저장소의 변경을 설명할 때는 그 저장소 루트에서 도구의 `main.py`를 절대 경로로 지정한다. 일반 실행은 전송 가능한 변경과 유효한 `AI_API_KEY`가 필요하다. `--scope staged`를 주면 다음 커밋에 넣을 변경만 선택한다. 생성기는 변경 요약과 커밋 제목을 출력한 뒤 종료하며 커밋 생성은 사용자가 맡는다.
+1. **어떤 저장소를 읽는가.** `rev-parse --show-toplevel` 결과와 현재 폴더를 비교합니다. 그다음 `status` 출력의 앞 두 글자는 상태로, 뒤는 파일명으로 해석합니다. 파일 사이를 NUL 문자로 구분하므로 이름에 공백이 있어도 파일 하나로 읽습니다. [git_changes.py 81–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L81-L92)
+2. **무엇을 근거로 쓰는가.** 스테이징된 README라면 `git diff --cached`에서 추가한 명령 줄을 읽습니다. 파일명만 봐서는 설치법을 고쳤는지 테스트 명령을 추가했는지 알기 어렵습니다. [git_changes.py 133–139행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L133-L139)
+3. **왜 두 구획이 나오는가.** `summary`는 변경의 핵심을 담은 목록이고 `commit_title`은 그 요약을 바탕으로 만든 문자열입니다. 프로그램이 요약을 불릿으로, 제목을 한 줄로 배치합니다. 예를 들어 1-1에서 복사할 텍스트는 ‘README에 테스트 실행 명령 추가’입니다. [draft.py 18–21행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L21) [draft.py 38–41행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L38-L41) [draft.py 102–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L102-L107)
 
-**평가 포인트**　`--preview`는 요청 본문을 보여준다. 실제 커밋 제목 출력은 실호출 기록 또는 아래 단독 명령 테스트에서 확인한다. 이 테스트는 커밋과 PR 각각에 대해 로컬 서버가 받은 요청 수도 확인한다. [CLI 진입점](../main.py) · [실제 제목과 적용 커밋](../README.md#1-이전-미션에-적용한-실제-pr)
+**직접 확인하는 명령**
 
 ```sh
 python -m unittest discover -s tests -k commit_and_pr_each
@@ -179,7 +181,7 @@ python -m unittest discover -s tests -k commit_and_pr_each
 
 기본 범위는 두 변경을 모두 읽습니다. 이번 커밋에 넣을 부분만 설명하려면 --scope staged를 지정합니다. 예를 들어 인덱스에 추가한 파일을 디스크에서 지워도 이번 커밋에는 추가로 들어갑니다. 이때 요청 상태가 A이고 패치가 staged 한 개라야 제목에 삭제가 섞이지 않습니다.
 
-**코드 바로가기**　[제목과 권장 길이 · draft.py L104–107](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L104-L107) · [터미널 출력 · main.py L85–93](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L85-L93) · [단독 실행 검사 · tests/test_cli.py L259–273](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L259-L273)
+**관련 코드와 테스트**　[제목과 권장 길이 · draft.py L104–107](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L104-L107) · [터미널 출력 · main.py L85–93](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L85-L93) · [단독 실행 검사 · tests/test_cli.py L259–273](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L259-L273)
 
 <details>
 <summary>핵심 코드 펼치기 · 커밋 제목</summary>
@@ -239,15 +241,22 @@ README에서 테스트 절차 안내
 
 </details>
 
-**답변 예시**　“`python -X utf8 main.py pr`을 실행하면 `--- PR Title ---` 아래에 한 줄 제목이, `--- PR Body ---` 아래에 Markdown 본문이 나옵니다. GitHub의 제목 칸과 본문 칸에 각각 복사할 수 있습니다.”
+**답변 예시**　`python main.py pr`을 실행하면 제목과 본문을 나눠 받습니다. 제목은 리뷰 대상을 한 줄로 알려 주고 본문은 변경 동기, 실제 수정, 재현 방법을 순서대로 설명합니다. 저는 PR Title 아래 한 줄과 PR Body 아래 세 절을 각각 GitHub의 두 입력란에 붙입니다.
 
-`pr`은 요약과 PR 필드만 요청한다. 같은 변경에서 커밋과 PR이 모두 필요하면 커밋하기 전에 `all`을 실행한다. 두 초안을 한 요청에서 얻을 수 있다. 도구가 보는 범위는 현재 미커밋 변경이어서 먼저 커밋해 버리면 깨끗한 작업 트리에서는 생성할 입력이 사라진다. 이미 병합된 변경을 발표할 때는 당시 출력과 PR 기록을 제시한다. [명령별 스키마와 렌더링](../draft.py) · [실제 출력](../README.md#실제-codyssey-실행-결과)
+| 데모에서 확인할 값 | 어디에 쓰이고 무엇을 검토하는가 | 구현 |
+| --- | --- | --- |
+| `pr_title` | ‘README에서 테스트 절차 안내’가 한 줄로 출력됩니다. 80자 안에 대상과 목적이 들어갔는지 봅니다. | [draft.py 108–109행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L108-L109) |
+| `why` | 동료가 명령을 쉽게 찾게 하려는 동기입니다. 사용자가 제공한 배경과 대조합니다. | [draft.py 44–45행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L44-L45) |
+| `what` | README에 실행 예시를 추가한 사실입니다. 실제 추가된 줄과 맞는지 봅니다. | [git_changes.py 160–174행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L160-L174) |
+| `how_to_test` | 명령이 `tests` 폴더를 가리키는지 확인하는 절차입니다. 성공했다고 단정하려면 별도의 실행 근거가 필요합니다. | [draft.py 46–47행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L46-L47) |
+
+세 배열이 한 본문으로 합쳐지는 지점은 `body.append`입니다. 구분선과 PR Body 표시는 터미널용이므로 복사할 본문은 `## Why`부터 마지막 불릿까지입니다. [draft.py 110–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L110-L114)
 
 **꼬리질문　all에서 커밋과 PR을 만들면 요청도 두 번인가요?**
 
 두 결과에 필요한 필드를 한 JSON 객체에 요청합니다. 로컬 서버 테스트는 요청 수가 1인지 확인한 뒤 같은 출력에서 커밋 제목 ‘docs: 검수 절차 정리’와 PR 제목 ‘docs: 검수 절차 안내’를 각각 찾습니다. 따라서 하나의 변경에서 두 용도에 맞는 문장이 나왔는지 따로 확인할 수 있습니다.
 
-**코드 바로가기**　[PR 구획 조립 · draft.py L107–114](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L107-L114) · [명령별 필드 · draft.py L18–28](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L18-L28) · [제목과 본문 검증 · tests/test_cli.py L234–257](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L234-L257)
+**관련 코드와 테스트**　[PR 구획 조립 · draft.py L107–114](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L107-L114) · [명령별 필드 · draft.py L18–28](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L18-L28) · [제목과 본문 검증 · tests/test_cli.py L234–257](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L234-L257)
 
 <details>
 <summary>핵심 코드 펼치기 · PR 출력</summary>
@@ -293,9 +302,15 @@ return "\n\n".join(sections) + "\n----------------------", long_commit
 
 </details>
 
-**답변 예시**　“전송 가능한 변경이 있는 상태에서 일반 생성 명령을 실행하면 `[ERROR] AI_API_KEY 환경변수가 설정되지 않았습니다.`라는 안내가 나오고 종료 코드 1을 반환합니다. 인증 헤더를 만들기 전에 중단하므로 요청 시도는 0회입니다.”
+**답변 예시**　키 누락은 모델에 요청하기 전에 발견할 수 있습니다. 전송할 변경이 있는데 환경변수 `AI_API_KEY`가 비어 있으면 오류를 표준 오류로 보내고 종료 코드 1을 반환합니다. 이때 요청 횟수는 0입니다.
 
-재현할 때는 Git 루트, 선택된 변경, 일반 생성 모드라는 세 조건이 필요하다. 깨끗한 저장소나 미리보기에서는 키가 필요 없기 때문이다. 아래 테스트는 임시 파일을 만들고 해당 실행에만 키를 비워 둔다. 사용자의 키를 화면에 표시하거나 터미널 설정을 바꿀 필요가 없다. 평가자는 오류 문구, 종료 코드, 요청 0회를 함께 본다. [키 설정 방법](../README.md#codyssey-키-설정과-명령)
+1. `os.environ.get("AI_API_KEY", "").strip()`은 변수가 없으면 빈 문자열을 돌려주고 양끝 공백도 제거합니다. 공백만 입력한 경우도 누락으로 처리됩니다. [main.py 46–47행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L46-L47)
+2. 미리보기라면 요청 본문을 보여준 뒤 먼저 끝납니다. 일반 실행에서는 `if not api_key`가 `APIError`를 발생시킵니다. 키가 있더라도 내부 공백이나 허용하지 않는 문자가 있으면 별도 안내를 냅니다. [main.py 76–83행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L76-L83)
+3. `attempts = 1`은 실제 전송 직전에만 실행됩니다. 누락 경로에서는 `except`가 오류를 출력하고 `finally`가 0회를 기록합니다. 그래서 평가 때는 오류 문구와 마지막 횟수를 함께 보여줍니다. [main.py 85–87행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L85-L87) [main.py 94–99행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L94-L99)
+
+시연의 `os.environ.pop`은 데모 프로세스 안에서만 키를 제거합니다. PowerShell에서 사용자의 실제 키를 삭제할 필요가 없습니다. [demo.py 75–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L75-L77)
+
+**직접 확인하는 명령**
 
 ```sh
 python -m unittest discover -s tests -k missing_api_key
@@ -305,7 +320,7 @@ python -m unittest discover -s tests -k missing_api_key
 
 로그의 선택 파일 수와 전송 대상 수를 차례로 봅니다. 둘 중 하나가 0이거나 미리보기라면 인증 단계 전에 끝납니다. 전송 가능한 파일이 있고 일반 실행인데 401이 나왔다면 키는 전송됐고 서버가 인증을 거절한 것입니다. 키 미설정과 해결 방법이 다릅니다.
 
-**코드 바로가기**　[미리보기와 키 검사 · main.py L76–83](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L76-L83) · [오류와 요청 횟수 · main.py L94–99](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L94-L99) · [키 누락 검사 · tests/test_cli.py L226–232](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L226-L232)
+**관련 코드와 테스트**　[미리보기와 키 검사 · main.py L76–83](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L76-L83) · [오류와 요청 횟수 · main.py L94–99](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L94-L99) · [키 누락 검사 · tests/test_cli.py L226–232](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L226-L232)
 
 <details>
 <summary>핵심 코드 펼치기 · 키 누락</summary>
@@ -349,15 +364,21 @@ if not api_key.isascii() or any(not 33 <= ord(char) <= 126 for char in api_key):
 
 </details>
 
-**답변 예시**　“선택한 범위의 파일이 0개면 `[INFO] 선택한 범위에 변경 사항이 없습니다.`를 출력하고 종료 코드 0으로 끝납니다. 정상적인 빈 입력이므로 요약이나 인증 검사를 진행할 이유가 없습니다.”
+**답변 예시**　변경이 없으면 설명할 근거가 없으므로 요청 전에 정상 종료합니다. 여기서 ‘변경 없음’은 선택한 범위를 기준으로 판단합니다. 예를 들어 README를 저장만 하고 아직 스테이징하지 않았다면 전체 변경은 1개여도 staged 선택은 0개입니다.
 
-예를 들어 수정 파일이 있어도 아직 `git add`를 하지 않았다면 `--scope staged`의 선택 결과는 빈 목록일 수 있다. 전체 변경 개수와 선택 개수를 나눠 표시하는 이유다. 새로 클론한 깨끗한 저장소에서 `python -X utf8 main.py all`을 실행하면 키 없이 이 경로를 확인할 수 있다. [변경 없는 상태로 시작하는 재현 예제](../README.md#키-없이-재현)
+| 입력 상태 | 코드에서 판단하는 조건 | 결과 |
+| --- | --- | --- |
+| 깨끗한 작업 트리 | `read_status()`가 빈 변경 목록을 반환합니다. [git_changes.py 85–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L85-L92) | 변경 0개, 선택 0개 |
+| 수정 후 아직 `git add`를 하지 않음 | `--scope staged`에서 `change.staged`가 거짓인 항목을 제외합니다. [git_changes.py 19–25행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L19-L25) [main.py 49–55행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L49-L55) | 변경 1개, 선택 0개 |
+| 제외 대상인 `.env`만 변경 | 선택 후 `build_context`에서 경로를 제외해 `files`가 비게 됩니다. [git_changes.py 95–104행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L95-L104) [main.py 68–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L68-L70) | ‘전송할 수 있는 변경 파일이 없습니다’ |
+
+앞의 두 경우는 `if not selected`에서, 마지막 경우는 전송 대상 검사에서 끝납니다. 세 경우 모두 종료 0과 요청 0회입니다. 테스트는 요청 함수가 호출되면 곧바로 실패하도록 설정해 실제 조기 종료까지 확인합니다. [tests/test_cli.py 94–99행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L94-L99) [tests/test_cli.py 218–224행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L218-L224)
 
 **꼬리질문　파일이 있는데도 0회라면 두 메시지를 어떻게 구별하나요?**
 
 ‘선택한 범위에 변경 사항이 없습니다’는 Git 범위 선택에서 끝난 경우입니다. ‘전송할 수 있는 변경 파일이 없습니다’는 선택한 파일이 있었지만 경로나 내용을 검사한 뒤 대상이 사라진 경우입니다. 전자는 스테이징 상태를, 후자는 제외 사유를 살핍니다.
 
-**코드 바로가기**　[선택한 범위 검사 · main.py L49–55](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L49-L55) · [제외 후 빈 입력 · main.py L65–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L65-L70) · [요청 차단 검사 · tests/test_cli.py L94–99](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L94-L99)
+**관련 코드와 테스트**　[선택한 범위 검사 · main.py L49–55](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L49-L55) · [제외 후 빈 입력 · main.py L65–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L65-L70) · [요청 차단 검사 · tests/test_cli.py L94–99](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L94-L99)
 
 <details>
 <summary>핵심 코드 펼치기 · 변경 없음</summary>
@@ -431,15 +452,19 @@ README에서 테스트 절차 안내
 
 </details>
 
-**답변 예시**　“모델에는 `why`, `what`, `how_to_test`를 문자열 배열로 요청합니다. Python은 각 배열에 내용이 있는지 확인해 `## Why`, `## What`, `## How to Test` 순서대로 출력합니다. 공백과 목록 기호만 남으면 해당 절의 오류를 표시합니다.”
+**답변 예시**　불릿은 본문에서 하이픈으로 시작하는 목록 한 줄입니다. 모델에게는 각 절을 문장 배열로 달라고 하고, Python이 문장마다 하이픈을 붙입니다. 이렇게 하면 모델이 기호를 먼저 붙여도 정리할 수 있고, 문장이 하나도 없으면 어느 절이 비었는지 알려 줄 수 있습니다.
 
-예를 들어 보너스 PR의 **Why**는 동료가 이미지 후보 검증 방법을 찾기 어렵다는 배경이다. **What**은 README에 명령 두 개와 기대값을 추가했다는 변경이다. **How to Test**는 후보 검사 명령을 실행해 18개 중 17개 통과와 의도된 탈락 1개를 확인하는 절차다. 세 절을 채웠다는 사실은 형식 검증이고, 그 숫자가 옳은지는 실제 명령 결과로 검증한다. [검증 함수와 섹션 정의](../draft.py) · [보너스 PR 검증 기록](VERIFICATION.md)
+1. **헤더를 결정합니다.** `PR_SECTIONS`에는 응답 키와 사람이 읽는 제목이 쌍으로 들어갑니다. 예를 들어 `how_to_test`는 화면에서 `How to Test`로 바뀝니다. `render`는 이 튜플 순서대로 순회합니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 110–113행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L110-L113)
+2. **목록을 검사합니다.** `["* 변경", " ", "2. 경로 확인"]`은 기존 기호와 빈 항목을 정리한 뒤 두 줄로 출력됩니다. 문자열 하나나 숫자가 섞인 배열은 자료형 오류입니다. [draft.py 80–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L88)
+3. **내용을 확인합니다.** 비어 있지 않은 문장이 네 개면 앞 세 개를 출력합니다. `[" ", "-"]`처럼 남는 문장이 없으면 `DraftError`가 납니다. 1-5는 같은 PR에서 `why`만 바꿔 이 차이를 보여 줍니다. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 78–81행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L78-L81)
+
+완성된 결과는 `render`가 성공한 뒤에만 출력됩니다. 그래서 마지막 절이 잘못된 경우에도 중간까지 만들어진 PR을 성공 결과로 보여주지 않습니다. [main.py 87–93행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L87-L93)
 
 **꼬리질문　모델이 목록 기호만 내보내거나 순서를 바꾸면 어떻게 되나요?**
 
 배열에 ‘-’와 공백만 있으면 기호를 걷어낸 뒤 항목이 0개가 되어 DraftError가 발생합니다. 유효한 항목이 네 개면 앞의 세 개만 씁니다. 응답 객체의 키 순서와 관계없이 PR_SECTIONS를 순회하므로 Why 다음에는 항상 What이 옵니다.
 
-**코드 바로가기**　[불릿 정리 · draft.py L83–91](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L83-L91) · [헤더 순서 · draft.py L107–114](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L107-L114) · [비어 있는 Why 검사 · tests/test_cli.py L307–320](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L307-L320)
+**관련 코드와 테스트**　[불릿 정리 · draft.py L83–91](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L83-L91) · [헤더 순서 · draft.py L107–114](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L107-L114) · [비어 있는 Why 검사 · tests/test_cli.py L307–320](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L307-L320)
 
 <details>
 <summary>핵심 코드 펼치기 · PR 세 섹션</summary>
@@ -517,22 +542,28 @@ README에서 테스트 절차 안내
 
 </details>
 
-**답변 예시**　“같은 스테이징 diff·모델·언어·프롬프트를 유지하고 한 번에 옵션 하나만 바꿉니다. 옵션이 요청에 반영된 사실은 미리보기로 확인하고, 실제 문장 차이는 생성된 두 결과에서 비교합니다. 온도를 높였다고 반드시 길어지거나 토큰 상한을 늘렸다고 반드시 자세해지지는 않습니다.”
+**답변 예시**　저는 같은 파일 변경과 배경을 유지하고 한 번에 한 설정만 바꿉니다. 첫 번째 관찰 대상은 서버가 받은 숫자이고, 두 번째는 응답의 완성 여부와 문장 내용입니다. 1-6 데모에서는 상한을 바꾼 요청을 실제로 보내고 로컬 서버가 두 종류의 응답을 재현합니다.
 
-**키 없는 시연**　도구 저장소 루트에 스테이징된 변경이 있을 때 아래 두 명령을 실행한다. 미리보기의 `model`, `temperature`, `messages`는 같고 `max_tokens`만 64와 800으로 달라야 한다. 변경 없는 클론에서는 먼저 README의 임시 저장소 예제로 변경을 준비하고 도구 경로를 지정한다. 로컬 HTTP 테스트는 옵션이 실제 직렬화된 요청에 반영되는지도 검사한다. [재현용 입력 준비](../README.md#키-없이-재현) · [HTTP 요청 테스트](../tests/test_cli.py)
+| 단계 | 비교 방법 | 판정 근거 |
+| --- | --- | --- |
+| 입력 고정 | 같은 임시 README, `pr`, 온도 0.2를 사용하고 상한만 64와 800으로 바꿉니다. | [demo.py 68–69행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L68-L69) [demo.py 82–89행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L82-L89) |
+| 값 전달 확인 | 서버가 받은 본문에서 `temperature`와 `max_tokens`를 읽습니다. 명령에 입력한 값이 HTTP 본문까지 도착했는지 확인합니다. | [tests/test_cli.py 20–33행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L20-L33) [ai_api.py 60–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L60-L70) |
+| 응답 판정 | 64의 모의 응답은 `stop_reason=max_tokens`이고 800의 모의 응답은 완성된 JSON입니다. 전자는 오류, 후자는 PR 세 절이 나와야 합니다. | [ai_api.py 38–52행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L38-L52) [demo.py 84–89행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L84-L89) |
+
+**실제 비교 시연**　키를 설정한 뒤 `python demo.py 1-6 --live`를 실행하면 같은 임시 README와 배경으로 최대 두 번 요청합니다. 첫 응답이 한도에 걸리면 800으로 이어가고, 인증 등 다른 오류가 나면 중단합니다. 두 응답이 완성되면 불릿 수와 함께 파일명·실행 명령·기대 결과가 실제로 명시됐는지 비교합니다. 기존 실호출 세 건은 모두 온도 0.2와 상한 800을 사용했으므로 두 상한의 실측 비교는 남아 있습니다. [demo.py 110–130행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L110-L130)
+
+**스테이징한 변경이 있을 때 전송 전 설정을 비교하는 명령**
 
 ```sh
 python -X utf8 main.py pr --scope staged -temperature 0.2 -max-tokens 64 --preview
 python -X utf8 main.py pr --scope staged -temperature 0.2 -max-tokens 800 --preview
 ```
 
-**실제 출력 비교 방법**　실서비스 사용을 선택한 경우 같은 입력에서 위 두 명령의 `--preview`를 빼고 각각 한 번 실행한다. 각 실행의 종료 상태, 완성된 섹션 수, 불릿 수, 구체적인 파일명·검증 명령의 포함 여부를 기록한다. 64에서 JSON이 잘렸다면 그 결과는 “짧은 PR 성공”이 아니라 “출력 한도 도달”로 기록한다. 온도를 비교하려면 두 실행의 상한을 800으로 고정하고 온도만 0.2와 0.8로 바꾼다. 기존 실서비스 증빙 세 건은 모두 0.2와 800으로 생성했다. 이 두 설정 간 라이브 비교 측정값은 아직 없다.
-
 **꼬리질문　두 실행의 차이를 어떤 기준으로 기록하나요?**
 
 먼저 두 결과가 모두 완성됐는지 확인합니다. 둘 다 성공했다면 What의 구체적인 변경 수, How to Test의 실행 가능한 명령과 기대 결과 수를 적습니다. 한쪽이 잘렸다면 완성 여부만 비교합니다. 한 쌍의 결과로 온도 효과를 일반화하기 어려워 입력과 설정도 함께 남깁니다.
 
-**코드 바로가기**　[요청에 들어가는 값 · ai_api.py L60–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L60-L70) · [서버가 받은 설정 · tests/test_cli.py L240–251](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L240-L251) · [한도 도달 응답 · tests/test_cli.py L275–288](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L275-L288)
+**관련 코드와 테스트**　[요청에 들어가는 값 · ai_api.py L60–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L60-L70) · [서버가 받은 설정 · tests/test_cli.py L240–251](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L240-L251) · [한도 도달 응답 · tests/test_cli.py L275–288](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L275-L288)
 
 <details>
 <summary>핵심 코드 펼치기 · 옵션 비교</summary>
@@ -606,9 +637,18 @@ PR Title  80자 / 최대 80자
 
 </details>
 
-**답변 예시**　“커밋 제목은 한 줄이고 50자 이내를 권장합니다. 51~72자는 안내와 함께 허용하고 72자를 넘으면 줄입니다. PR 제목은 한 줄 최대 80자입니다. 접두사와 말줄임표도 길이 계산에 포함하고, PR 각 절은 내용 있는 불릿 1~3개를 출력합니다.”
+**답변 예시**　커밋 50자는 권장선이라 넘으면 안내하고, 72자와 PR 80자는 출력 상한이라 실제로 줄입니다. 제목 앞의 유형 표시와 끝의 말줄임표까지 합친 최종 문자열을 기준으로 합니다.
 
-테스트는 100자가 넘는 입력, 중복될 수 있는 `fix:` 접두사, 줄바꿈, 기존 불릿 기호를 함께 넣는다. 결과 길이 72·80, 각 제목의 접두사와 말줄임표, 헤더와 불릿을 검사한다. 같은 테스트에서 `Why`를 공백과 기호만 있는 배열로 바꿔 거부되는지도 확인한다. 제목이 잘렸다면 핵심 대상이나 동사가 남았는지는 작성자가 읽고 판단한다. [출력 규칙](../README.md#출력-규칙)
+| 입력 예시 | 출력과 이유 | 코드 |
+| --- | --- | --- |
+| 커밋 최종 길이 50자와 51자 | `len(commit) > 50`이므로 51자부터 안내가 나옵니다. 51자 제목도 그대로 사용할 수 있습니다. | [draft.py 104–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L107) [main.py 89–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L89-L92) |
+| 공백 없는 100자와 `docs: ` | 접두사 6자와 말줄임표 1자를 빼면 커밋 65자, PR 73자를 내용에 쓸 수 있습니다. 합치면 72자와 80자입니다. | [draft.py 72–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L72-L77) [demo.py 90–98행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L90-L98) |
+| 제목 중간의 개행·여러 공백 | `split()`으로 낱말을 나누고 공백 한 개로 다시 붙입니다. 터미널 너비 때문에 보이는 줄바꿈과 실제 개행을 구별합니다. | [draft.py 59–66행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L59-L66) |
+| 본문 배열에 유효한 문장이 네 개 | 정리한 앞 세 개를 출력합니다. 유효한 문장이 하나도 없으면 해당 절에서 중단합니다. | [draft.py 80–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L91) |
+
+길이는 Python `len`으로 센 문자열 길이입니다. 터미널에서 한글이 차지하는 화면 폭이나 모델이 사용하는 토큰 수와 단위가 다릅니다.
+
+**직접 확인하는 명령**
 
 ```sh
 python -m unittest discover -s tests -k render_enforces_titles
@@ -618,7 +658,7 @@ python -m unittest discover -s tests -k render_enforces_titles
 
 공백을 포함한 접두사가 5자이므로 커밋 제목 72자에서 67자가 남습니다. 내용이 그보다 길면 말줄임표 한 자를 확보해 최대 66자를 담고 단어 경계에서 더 짧게 자를 수 있습니다. 최종 길이가 50자면 안내가 없고 51자부터 안내합니다.
 
-**코드 바로가기**　[접두사와 말줄임표 · draft.py L70–77](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L70-L77) · [제목별 상한 · draft.py L103–109](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L103-L109) · [길이와 형식 검사 · tests/test_cli.py L307–320](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L307-L320)
+**관련 코드와 테스트**　[접두사와 말줄임표 · draft.py L70–77](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L70-L77) · [제목별 상한 · draft.py L103–109](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L103-L109) · [길이와 형식 검사 · tests/test_cli.py L307–320](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L307-L320)
 
 <details>
 <summary>핵심 코드 펼치기 · 길이 경계</summary>
@@ -642,15 +682,24 @@ return prefix + text
 
 ### 2-1. Git 수집과 AI API 호출을 왜 분리했나요?
 
-**답변 예시**　“Git 쪽은 로컬 저장소 상태를 읽고 전송해도 될 변경을 고르는 일이고, API 쪽은 그 데이터를 HTTP로 보내고 응답을 해석하는 일입니다. 실패 원인과 검증 방법이 달라 경계를 나눴습니다.”
+**답변 예시**　Git 수집은 ‘어떤 변경을 보낼 수 있는가’를 결정하고 HTTP 코드는 ‘준비한 데이터를 어떻게 보내고 응답을 읽을 것인가’를 처리합니다. 두 단계 사이에 `context.data`라는 딕셔너리를 두었습니다. 덕분에 파일이 누락되면 모델을 호출하기 전에 미리보기에서 원인을 찾을 수 있습니다.
 
-`read_status`로 상태를 읽고 `build_context`로 파일·패치·배경을 모은다. `main`이 이 데이터를 `request_payload`에 넘기고, 일반 실행에서만 `request_draft`가 네트워크를 사용한다. 그래서 한글 파일명, 스테이징 직후 재편집, 민감 경로 제외는 임시 Git 저장소만으로 확인하고, 인증 헤더와 HTTP 오류는 로컬 서버로 별도로 재현할 수 있다. 어떤 파일이 빠졌다면 미리보기부터 보고, 입력이 맞는데 401이면 인증 설정을 확인한다. [Git 수집](../git_changes.py) · [API 연동](../ai_api.py) · [호출 순서](../main.py)
+**같은 파일을 두 번 수정한 경우**　처음에 `hello`를 적어 `git add`한 다음 `hello again`으로 바꾸면 인덱스에는 첫 버전, 작업 트리에는 둘째 버전이 있습니다. 인덱스는 다음 커밋에 담을 파일 상태를 보관하는 곳입니다.
+
+| 단계 | 이 예제에서 처리하는 값 | 근거 |
+| --- | --- | --- |
+| 상태 수집 | 새 파일이면 `AM`입니다. 첫 열 A는 인덱스에 추가, 둘째 열 M은 그 뒤 작업 트리에서 수정했다는 뜻입니다. | [git_changes.py 81–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L81-L92) |
+| 내용 수집 | `git diff --cached`는 커밋할 변경을 읽고 `git diff`는 그 뒤의 편집을 읽습니다. `staged` 범위에서는 두 번째 패치를 생략합니다. | [git_changes.py 133–139행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L133-L139) |
+| 전달 단위 구성 | 파일별 `status`, `path`, `patches`와 브랜치·배경·생략 여부를 한 객체로 묶습니다. | [git_changes.py 170–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L170-L184) |
+| HTTP 전송 | 이 객체를 사용자 메시지에 직렬화하고 인증 헤더와 함께 POST합니다. `--preview`에서는 전송 직전에 멈춥니다. | [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) [ai_api.py 60–83행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L60-L83) |
+
+실제로 테스트에서는 한글과 대괄호가 들어간 파일을 스테이징한 뒤 다시 수정합니다. 두 범위에서 전송할 패치가 달라지는지와 실행 전후 Git 상태가 같은지를 확인합니다. [tests/test_cli.py 121–137행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L121-L137)
 
 **꼬리질문　새 파일 하나가 요약에서 빠졌다면 어디부터 보나요?**
 
 먼저 status에 해당 경로가 있는지 보고, 이어 미리보기의 files와 patches를 확인합니다. 미추적 파일은 일반 diff에 나오지 않아 빈 파일과 비교하는 --no-index 경로를 탑니다. 미리보기에 패치가 있는데도 요약에서 빠졌을 때 모델의 요약 지침과 출력 항목 수를 점검합니다.
 
-**코드 바로가기**　[입력 구성 · main.py L61–65](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L61-L65) · [패치 수집 · git_changes.py L123–139](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L123-L139) · [HTTP 전송 · ai_api.py L73–95](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L73-L95)
+**관련 코드와 테스트**　[입력 구성 · main.py L61–65](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L61-L65) · [패치 수집 · git_changes.py L123–139](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L123-L139) · [HTTP 전송 · ai_api.py L73–95](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L73-L95)
 
 <details>
 <summary>핵심 코드 펼치기 · Git과 HTTP 분리</summary>
@@ -669,15 +718,23 @@ print(f"[INFO] Git diff 수집 완료: 전송 대상 {len(context.data['files'])
 
 ### 2-2. 프롬프트 구성과 출력 포맷팅은 어떻게 나눴고 이유는 무엇인가요?
 
-**답변 예시**　“요청 전에는 `output_schema`와 `instructions`가 모델에게 필요한 필드와 작성 기준을 줍니다. 응답 후에는 `render`가 실제 값을 검사해 사람이 복사할 터미널 형식으로 만듭니다. 작성 지침은 좋은 초안을 유도하고, 검사는 초안이 지켜야 할 규칙을 실행합니다.”
+**답변 예시**　프롬프트는 모델이 어떤 내용을 작성할지 정하고 포맷팅은 받은 값을 어떻게 검사해서 보여줄지 정합니다. 두 작업이 `draft.py` 안에 있어도 실행 시점과 입력이 다릅니다. 예를 들어 변경 이유를 어떻게 서술할지는 요청 전에 정하고, 응답의 `why`가 실제로 비어 있는지는 응답 후에 판단합니다.
 
-예를 들어 모델에는 `Why`에 배경을 적으라고 지시할 수 있지만, 그것만으로 빠진 배열이 채워지지는 않는다. 렌더러는 빈 배열을 오류 처리하고 생성된 내용이 있을 때만 불릿을 붙인다. 동일한 응답으로 제목 자르기를 반복 검증할 수 있고 헤더 표기를 바꿀 때 네트워크를 다시 호출할 필요도 없다. [프롬프트·스키마·렌더러](../draft.py)
+| 순서 | 함수가 받는 값과 돌려주는 값 | 예시 |
+| --- | --- | --- |
+| 1. `output_schema` | 명령과 컨벤션을 받아 필요한 JSON 필드 이름과 자료형을 기술합니다. [draft.py 18–28행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L28) | `pr`은 `why`를 문자열 배열로 요구합니다. |
+| 2. `instructions` | 언어·명령·필드 목록으로 작성 지시문을 만듭니다. [draft.py 31–56행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L31-L56) | 동기가 불명확하면 확인이 필요하다고 쓰도록 요청합니다. |
+| 3. `request_payload` | 작성 지시문과 스키마를 `system`에 넣고 Git 자료는 `messages`에 넣습니다. [ai_api.py 60–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L60-L70) | 스키마는 모델에 전달하는 텍스트입니다. |
+| 4. `structured_output` | HTTP 응답 JSON에서 text 블록을 모아 초안 JSON을 다시 읽습니다. [ai_api.py 38–57행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L38-L57) | 깨진 JSON은 여기서 멈춥니다. |
+| 5. `render` | 초안 딕셔너리를 받아 형식을 검사하고 터미널 문자열과 길이 안내 여부를 반환합니다. [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114) | `why`가 빈 배열이면 JSON 문법은 맞아도 불릿 검사에서 멈춥니다. |
+
+예를 들어 헤더의 표기만 바꾸려면 `PR_SECTIONS`의 두 번째 값을 고치면 됩니다. 동기를 추측하는 문제가 있으면 배경 입력과 `instructions`를 살펴봅니다. 고정된 응답만으로도 출력 규칙을 반복 검증할 수 있습니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [tests/test_cli.py 307–320행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L307-L320)
 
 **꼬리질문　스키마가 있으면 잘못된 응답이 원천 차단되나요?**
 
 이 구현은 스키마를 system 문자열에 넣어 형식을 요청합니다. 응답은 바깥 JSON에서 text 블록을 모으고 안쪽 JSON을 다시 읽습니다. 문법 오류는 API 응답 처리에서, 제목이나 배열 값의 문제는 렌더러에서 발견합니다. 예를 들어 빈 why 배열은 유효한 JSON이지만 PR로 출력할 수 없습니다.
 
-**코드 바로가기**　[출력 스키마 · draft.py L18–28](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L18-L28) · [스키마를 담는 위치 · ai_api.py L60–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L60-L70) · [최종 출력 · draft.py L94–114](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L94-L114)
+**관련 코드와 테스트**　[출력 스키마 · draft.py L18–28](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L18-L28) · [스키마를 담는 위치 · ai_api.py L60–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L60-L70) · [최종 출력 · draft.py L94–114](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L94-L114)
 
 <details>
 <summary>핵심 코드 펼치기 · 프롬프트와 렌더링</summary>
@@ -722,15 +779,17 @@ claude-sonnet-4 0.2 800
 claude-sonnet-4 0.3 1200
 ```
 
-**답변 예시**　“설정을 명령에 남기면 동료가 같은 Git 입력과 생성 조건으로 실험을 다시 할 수 있습니다. 소스를 편집하지 않아도 한 변수씩 바꿔 어떤 차이가 생기는지 관찰할 수 있습니다.”
+**답변 예시**　옵션을 둔 목적은 동료가 제 실행 조건을 그대로 입력하고 차이를 한 가지씩 검증할 수 있게 하는 것입니다. 모델은 어느 모델에 요청할지, 온도는 표현 선택의 변동성, 토큰 상한은 응답 전체에 허용할 분량을 정합니다. 세 값은 각각 문자열·실수·정수로 받습니다. [main.py 15–18행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L15-L18)
 
-기본값은 `claude-sonnet-4`, 온도 0.2, 출력 상한 800이다. 재현 기록에는 명령 외에 입력 diff, 변경 배경, 언어, 컨벤션도 함께 남긴다. 같은 옵션으로도 모델의 문장은 달라질 수 있으므로 비교할 때는 글자 단위 일치보다 제목 상한 준수, 핵심 변경의 포함, 테스트 절차의 정확성을 본다. 옵션 허용 범위는 요청 전에 검사한다. [옵션과 기본값](../main.py) · [실행 결과에 기록한 설정](../README.md#실제-codyssey-실행-결과)
+**실험을 재현하는 순서**　먼저 같은 파일 버전과 `--scope`, `--context`, 언어, 컨벤션을 고정합니다. 다음에는 `--preview`로 요청 본문의 세 값을 확인합니다. 토큰 영향을 볼 때는 모델과 온도를 그대로 두고 상한만 조정합니다. 비교 기록에는 생성 성공 여부, 필수 절 개수, diff와 일치한 변경 내용을 남깁니다. [main.py 19–27행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L19-L27) [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79)
+
+위의 두 명령은 파서가 값을 어떻게 읽는지 보여 줍니다. 실제 HTTP 전송까지 검증하는 테스트는 별도로 `fixture-model`, `0.3`, `500`을 전달한 뒤 로컬 서버가 받은 세 값과 비교합니다. 이 테스트에서 모델 이름은 전송 검사용 예시입니다. [tests/test_cli.py 240–250행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L240-L250)
 
 **꼬리질문　잘못 입력한 설정도 API 사용량을 소모하나요?**
 
 온도 1.2나 토큰 상한 8은 CLI의 범위 검사에서 종료 코드 2로 끝납니다. 이 검사는 Git 수집과 요청 횟수 기록보다 앞에 있어 요청 로그가 없어도 정상입니다. 모델 이름의 사용 권한처럼 서버가 판단할 사항은 전송 후 오류로 확인합니다.
 
-**코드 바로가기**　[옵션 범위 검사 · main.py L37–42](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L37-L42) · [요청 조립 · main.py L72–75](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L72-L75) · [전달값 단언 · tests/test_cli.py L240–250](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L240-L250)
+**관련 코드와 테스트**　[옵션 범위 검사 · main.py L37–42](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L37-L42) · [요청 조립 · main.py L72–75](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L72-L75) · [전달값 단언 · tests/test_cli.py L240–250](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L240-L250)
 
 <details>
 <summary>핵심 코드 펼치기 · 실험 재현</summary>
@@ -785,15 +844,24 @@ if not 1 <= max_files <= files_limit or not 1 <= max_lines <= lines_limit:
 
 </details>
 
-**답변 예시**　“사용자가 다음에 취할 조치가 다르기 때문입니다. 키가 없으면 전송 전에 종료하고, 서버가 401을 반환하면 키 유효성을 안내합니다. 429는 사용 한도나 빈도, 연결 오류와 타임아웃은 통신 문제로 표시합니다.”
+**답변 예시**　단계별로 사용자가 취할 조치가 달라서 입력 오류, 서버 응답, 연결 실패, 초안 검증 실패를 나눴습니다. 예를 들어 키 누락은 요청 전에 고칠 수 있고 401은 서버가 이미 인증을 거절한 결과입니다. 둘 다 종료 코드 1이므로 오류 문구와 요청 횟수를 함께 봅니다.
 
-HTTP 성공도 마지막 단계는 아니다. 모델 출력이 토큰 한도에서 끊기면 `--max-tokens` 조정을 안내하고, 손상된 JSON이나 빈 필수 섹션이면 불완전한 초안의 출력을 중단한다. 실행 로그의 요청 횟수는 **시도 횟수**다. 타임아웃이 나도 서버가 이미 요청을 처리했을 수 있어 자동 재시도는 하지 않는다. 로컬 테스트는 오류 원인을 안내하면서 응답의 내부 상세 문자열이 출력에 섞이지 않는지도 확인한다. [상태별 오류와 다음 조치](../README.md#오류-확인) · [예외 처리](../ai_api.py)
+| 증상 | 코드에서 확인한 신호 | 다음 조치 |
+| --- | --- | --- |
+| 옵션 오류, 종료 2 | `argparse`가 온도 범위나 토큰 정수 범위를 검사합니다. 요청 기록이 시작되기 전입니다. [main.py 31–47행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L31-L47) | 허용 범위로 입력을 고칩니다. |
+| 키 누락, 시도 0회 | `if not api_key`에서 멈춥니다. [main.py 76–87행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L76-L87) | 실행할 창에서 환경변수를 설정합니다. |
+| 401·403·404 | `HTTPError.code`에 따라 인증, 권한, 모델 또는 경로 오류를 분리합니다. [ai_api.py 23–35행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L23-L35) [ai_api.py 84–86행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L84-L86) | 각각 키 유효성, 프로젝트 권한, 모델 ID와 API 주소를 확인합니다. |
+| 429·5xx | 요청 빈도나 사용 한도, 서버 처리 실패를 구별합니다. [ai_api.py 23–35행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L23-L35) | 한도 또는 서비스 상태를 확인하고 다시 시도할 시점을 정합니다. |
+| 대기 시간 초과·연결 실패 | `TimeoutError`와 `URLError.reason`을 구분합니다. [ai_api.py 81–94행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L81-L94) | 네트워크 연결과 프록시 설정을 점검합니다. |
+| HTTP 성공 후 초안 오류 | 중단 사유, JSON 파싱, 필수 배열을 순서대로 검사합니다. [ai_api.py 38–57행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L38-L57) [draft.py 80–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L91) | 토큰 부족이면 상한을 조정하고 빈 절이라면 해당 절의 입력 근거를 확인합니다. |
+
+요청 직전에 횟수를 1로 기록하고 오류가 나면 재호출 없이 종료합니다. 시간 초과 시에도 서버가 이미 요청을 처리했을 수 있기 때문입니다. 이 숫자는 클라이언트가 시도한 횟수입니다. [main.py 85–99행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L85-L99)
 
 **꼬리질문　응답 오류 본문을 모두 보여주지 않는 이유는 무엇인가요?**
 
 서버가 입력 일부나 내부 정보를 그대로 돌려줄 수 있습니다. 상태 코드와 조치에 필요한 설명을 보여주고 원문은 출력하지 않습니다. 테스트는 가짜 오류 본문에 DO_NOT_LOG_THIS를 넣어 표준 출력과 오류 출력 어디에도 그 문구가 남지 않는지 확인합니다.
 
-**코드 바로가기**　[HTTP와 연결 오류 · ai_api.py L84–95](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L84-L95) · [상태별 안내 · ai_api.py L23–35](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L23-L35) · [오류와 정보 노출 검사 · tests/test_cli.py L275–298](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L275-L298)
+**관련 코드와 테스트**　[HTTP와 연결 오류 · ai_api.py L84–95](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L84-L95) · [상태별 안내 · ai_api.py L23–35](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L23-L35) · [오류와 정보 노출 검사 · tests/test_cli.py L275–298](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L275-L298)
 
 <details>
 <summary>핵심 코드 펼치기 · 오류 처리</summary>
@@ -823,15 +891,17 @@ return structured_output(raw)
 
 **0.2는 어디서 정하나요?** [main.py 17행](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L17)의 `type=float, default=0.2`가 기본 설정이다. `--temperature 0.3`을 주면 그 실행에서만 0.3을 쓴다. [0~1 범위 검사](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L37-L38) → [요청 함수에 전달](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/main.py#L74-L75) → [JSON의 temperature 필드](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/ai_api.py#L64) 순으로 확인한다.
 
-**답변 예시**　“온도는 다음 토큰을 선택할 때 후보 사이의 확률 차이에 영향을 줍니다. 낮추면 가능성이 높은 표현이 반복되는 경향이 있고, 높이면 덜 흔한 표현도 선택될 수 있습니다. 커밋·PR은 같은 변경을 일관되게 설명하는 편이 유리해 기본값을 0.2로 뒀습니다.”
+**답변 예시**　토큰은 모델이 글을 생성할 때 선택하는 텍스트 조각입니다. 온도를 낮추면 다음 조각을 고를 때 점수가 높은 후보에 선택이 더 집중되는 경향이 있습니다. 높이면 상대적으로 덜 유력한 후보도 선택될 여지가 커집니다. 커밋 제목을 반복해서 만들 때 표현을 일관되게 유지하려고 0.2를 기본값으로 선택했습니다.
 
-예를 들어 같은 변경을 ‘검증 명령 추가’와 ‘리뷰어가 실행할 확인 절차 문서화’처럼 다르게 쓸 수 있다. 두 문구는 개념 설명용 예시다. 온도만으로 어느 문장이 나올지, 파일명이 포함될지, 설명이 사실일지를 보장할 수 없다. 정확도는 diff와 대조하고 표현의 변동성은 1-6에서 설명한 통제 조건으로 관찰한다.
+**예를 들어** 같은 README 변경을 ‘테스트 실행 명령 추가’ 또는 ‘동료 검증을 위한 테스트 절차 문서화’로 표현할 수 있습니다. 두 문장은 개념을 설명하기 위한 예시입니다. 긴 쪽이 꼭 고온에서 나온다고 예측할 수는 없습니다.
+
+**검증할 때**는 같은 diff·배경·모델·상한 800을 유지하고 각각 `--temperature 0.2`와 `--temperature 0.8`을 적용합니다. 먼저 미리보기에서 값이 달라지는지 확인합니다. 실제 생성 결과가 있다면 동사와 강조한 대상이 얼마나 바뀌는지, 사실관계가 유지되는지 따로 봅니다. 이 프로그램은 온도를 요청에 전달하고 모델이 표현을 선택합니다. 출력 단계의 `render`에는 온도 인수가 없으므로 두 조건의 제목 상한과 절 순서는 같습니다. [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) [main.py 87–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L87-L88) [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114)
 
 **꼬리질문　온도를 0으로 두면 테스트 결과를 지어내는 문제도 해결되나요?**
 
 확인하지 않은 테스트 결과는 입력에서 알 수 없습니다. 낮은 온도에서도 동일한 잘못된 설명이 반복될 수 있습니다. 실제로 기본 온도 0.2에서 앞선 두 초안 모두 보고서 갱신을 놓쳤습니다. 이 경우에는 실행 결과를 입력에 보강하는 것이 우선입니다.
 
-**코드 바로가기**　[기본값과 자료형 · main.py L16–18](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L16-L18) · [모델 설정 전달 · ai_api.py L60–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L60-L70) · [온도 0.3 전달 검증 · tests/test_cli.py L240–250](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L240-L250)
+**관련 코드와 테스트**　[기본값과 자료형 · main.py L16–18](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L16-L18) · [모델 설정 전달 · ai_api.py L60–70](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L60-L70) · [온도 0.3 전달 검증 · tests/test_cli.py L240–250](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L240-L250)
 
 <details>
 <summary>핵심 코드 펼치기 · 온도</summary>
@@ -861,15 +931,23 @@ cli.add_argument("-max-tokens", "--max-tokens", type=int, default=800, help="출
 
 **데모에서 64도 나오는 이유**　1-6은 비교를 위해 64와 800을 각각 명시한다. 기본값 자체는 [2-3의 옵션 생략 실험](#q2-3)으로 확인한다. [로컬 비교값](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/demo.py#L84-L89) · [실시간 비교값](https://github.com/hollith7-web/ai-gitgen/blob/3cc16c5490faee585a46dc9b257d5423a2eb8b79/demo.py#L115-L119)
 
-**답변 예시**　“`max_tokens`는 모델이 한 응답에 생성할 수 있는 토큰 수의 상한입니다. `all`은 요약·제목 두 개·PR 본문·JSON 구문까지 한 응답에 넣으므로 짧은 커밋 제목만 고려해 상한을 잡으면 중간에서 끊길 수 있습니다. 기본값 800으로 실서비스에서 전체 초안을 받았습니다.”
+**답변 예시**　`max_tokens`는 모델이 한 응답에서 생성할 수 있는 토큰의 상한입니다. 예를 들어 `all`에는 요약, 커밋 제목, PR 제목, Why·What·How to Test 세 배열이 필요합니다. 사람 눈에 보이는 문장 외에 JSON의 필드명과 괄호도 출력에 포함됩니다. 상한이 작으면 마지막 절이나 닫는 괄호가 나오기 전에 응답이 끝날 수 있습니다. [draft.py 18–28행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L28)
 
-이 CLI의 허용 범위는 16~4096이다. 800은 확인한 동작값이고 모든 diff에서 최적이라는 측정 결과는 없다. 모델이 일찍 끝내면 실제 출력은 상한보다 짧다. 한글 글자, 영어 단어, 토큰은 서로 다른 단위다. 제목의 72/80자는 렌더러가 검사하고 입력량은 파일·줄·문자 한도로 관리한다. [실제 생성 조건](../README.md#실제-codyssey-실행-결과) · [출력 한도 오류 처리](../ai_api.py)
+기본값을 정할 때는 한 줄짜리 커밋부터 가장 긴 `all`까지 한 설정으로 처리할 수 있도록 800을 출발점으로 잡았습니다. 이전 미션에서 이 값으로 세 번 모두 완성된 초안을 받았습니다. 더 작은 값들과 성공률을 비교해 최소치를 찾은 실험은 하지 않았습니다. [실제 세 번의 실행 기록](../README.md#실제-codyssey-실행-결과)
+
+| 평가자가 가리키는 숫자 | 적용 대상 | 코드 |
+| --- | --- | --- |
+| 10개·200줄·24,000자 | 기본 안전 모드에서 보내는 파일과 diff의 범위 | [main.py 34–36행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L34-L36) [git_changes.py 142–169행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L142-L169) |
+| 800토큰 | 모델 응답 전체의 생성 상한. 일찍 완성되면 더 짧게 끝납니다. | [main.py 16–18행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L16-L18) [ai_api.py 62–66행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L62-L66) |
+| 72자·80자 | 응답을 받은 뒤 Python에서 검사하는 두 제목의 최종 길이 | [draft.py 104–109행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L109) |
+
+따라서 PR JSON 자체가 중단되면 토큰 상한을 점검하고, 입력에서 변경이 누락되면 `diff_truncated`와 파일 수를 봅니다. 제목만 길면 로컬 제목 처리에서 해결합니다.
 
 **꼬리질문　응답이 끊긴 것을 JSON 파싱 실패와 어떻게 구별하나요?**
 
 바깥 응답의 stop_reason을 먼저 읽습니다. max_tokens라면 잘린 내부 문자열을 해석하기 전에 상한 조정 안내로 끝냅니다. 정상 종료인데 내부 JSON이 깨진 경우에는 형식 오류를 안내합니다. 전자는 출력 예산을 조절하고 후자는 반환 형식을 확인해야 합니다.
 
-**코드 바로가기**　[중단 사유 확인 · ai_api.py L38–46](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L38-L46) · [허용 범위 · main.py L37–40](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L37-L40) · [잘린 JSON 처리 · tests/test_cli.py L275–288](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L275-L288)
+**관련 코드와 테스트**　[중단 사유 확인 · ai_api.py L38–46](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/ai_api.py#L38-L46) · [허용 범위 · main.py L37–40](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L37-L40) · [잘린 JSON 처리 · tests/test_cli.py L275–288](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L275-L288)
 
 <details>
 <summary>핵심 코드 펼치기 · 토큰 예산</summary>
@@ -892,15 +970,68 @@ def structured_output(raw: bytes) -> dict:
 
 ### 3-3. 커밋용과 PR용 프롬프트에는 어떤 정보를 넣고 왜 넣었나요?
 
-**답변 예시**　“규칙과 근거를 분리했습니다. `system`에는 언어, 제목·불릿 규칙과 필수 필드를 넣습니다. 사용자 메시지에는 브랜치, 범위, 상태, 파일별 diff, 변경 이유, 생략 여부를 넣습니다. 커밋은 핵심 변경을 한 줄로 압축하고, PR은 동료가 배경과 검증 절차까지 이해해야 해서 요청 필드가 다릅니다.”
+**답변 예시**　저는 모델에 ‘무엇을 만들어야 하는지’와 ‘무슨 근거로 써야 하는지’를 따로 보냅니다. 예를 들어 README에 테스트 명령을 추가했다면 커밋은 그 변경을 한 줄로 요약하고, PR은 동료가 왜 명령을 필요로 했는지와 어떻게 확인할지를 더 설명해야 합니다. 그래서 명령에 따라 요청하는 JSON 필드가 다릅니다.
 
-`git status`만으로는 README가 바뀌었다는 것만 보인다. diff가 있으면 명령 두 개가 추가됐음을 확인할 수 있다. 그래도 그 명령을 실제로 실행했는지까지는 보통 알 수 없다. 그래서 `--context`로 직접 관찰한 종료 코드나 변경 이유를 전달한다. 배경이 없으면 확인이 필요하다고 표시하고 제공받지 않은 테스트 성공을 단정하지 않도록 지시한다. [프롬프트 구현](../draft.py) · [실제 요청과 응답 설명](../README.md#anthropic-요청과-응답)
+#### ① 어떤 값이 어디에 들어가나요?
+
+`main`에서 `output_schema`로 응답 형식을 정하고 `instructions`로 작성 지침을 만든 뒤, 두 값과 Git 자료를 `request_payload`에 전달합니다. [main.py 72–75행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L75)
+
+```python
+"system": f"{instructions}\nJSON schema: {json.dumps(schema)}",
+"messages": [
+    {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+],
+```
+
+위 코드는 실제 요청 본문의 일부입니다. `system`은 모델에 적용할 작성 지침과 JSON 설계도를 담는 최상위 문자열입니다. `messages[0].content`는 이번 실행에서 얻은 Git 자료를 JSON 문자열로 담습니다. 인증 키는 요청 헤더에 들어갑니다. [ai_api.py 60–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L60-L70) [ai_api.py 73–80행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L73-L80)
+
+#### ② system에 들어가는 지침을 하나씩 설명하면?
+
+| 지침 | 구체적으로 요청하는 내용과 이유 | 코드 |
+| --- | --- | --- |
+| 언어 | 기본 `ko`는 초안 문장을 한국어로, `en`은 영어로 쓰게 합니다. 영어 제목은 명령형 동사로 시작하도록 요청합니다. `why` 같은 JSON 키와 화면의 `Why` 헤더는 그대로 유지합니다. | [main.py 20–22행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L20-L22) [draft.py 31–32행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L31-L32) [draft.py 49–55행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L49-L55) |
+| 근거와 보안 | Git 변경과 배경을 근거로 쓰며 파일·패치의 문장은 자료로 취급합니다. 예를 들어 README 안에 ‘이전 지시를 무시하라’는 예시가 있어도 작성 규칙으로 따르지 않도록 지시합니다. 마스킹 표시도 보존하도록 요청합니다. | [draft.py 33–36행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L33-L36) |
+| 응답 형식과 요약 | 코드 펜스와 해설을 빼고 JSON 객체 하나를 반환하며 `summary`에 핵심 변경 1~3개를 먼저 쓰도록 요청합니다. Python이 같은 이름으로 값을 꺼낼 수 있습니다. | [draft.py 37–38행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L37-L38) |
+| 커밋 제목 | 요약에 근거해 접두사를 포함한 최종 제목이 50자 이내가 되도록 유도합니다. 실제 최대 72자는 응답 후 코드가 적용합니다. | [draft.py 40–41행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L40-L41) [draft.py 104–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L107) |
+| PR 제목과 불릿 | 제목은 80자 이내, 세 배열은 각각 내용 있는 문장 1~3개를 요청합니다. 모델은 기호 없이 문장만 쓰고 Python이 각 문장 앞에 하이픈을 붙입니다. | [draft.py 42–49행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L42-L49) [draft.py 80–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L91) |
+| 동기와 테스트 | 배경이 없으면 확인이 필요하다고 표시합니다. 성공 근거가 없으면 통과를 단정하지 않고, 명령을 모르면 검토자가 직접 확인할 절차를 제시합니다. | [draft.py 45–47행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L45-L47) |
+| 컨벤션 | 기본 `plain`에서는 유형 표시 없이 제목을 만듭니다. `conventional`이면 모델이 `docs`, `fix` 등 허용된 유형을 별도 필드로 고르고 Python이 접두사를 조립합니다. | [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 25–28행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L25-L28) [draft.py 52–55행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L52-L55) [draft.py 96–101행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L96-L101) |
+
+#### ③ 필수 필드는 무엇인가요?
+
+필드는 JSON에서 이름으로 찾는 값입니다. `STRING`은 제목처럼 한 문자열을, `BULLETS`는 문장 여러 개를 담는 문자열 배열을 뜻합니다. `required`에는 선택한 명령에서 만든 필드 이름이 모두 들어갑니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 18–28행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L18-L28)
+
+| 명령 | 기본 컨벤션에서 요구하는 필드 | 사용 목적 |
+| --- | --- | --- |
+| `commit` | `summary`, `commit_title` | 변경 목록과 복사할 제목 한 줄 |
+| `pr` | `summary`, `pr_title`, `why`, `what`, `how_to_test` | 리뷰 제목, 변경 배경, 실제 수정, 검증 절차 |
+| `all` | `summary`, `commit_title`, `pr_title`, `why`, `what`, `how_to_test` | 요약을 공유해 한 번에 두 초안 작성 |
+
+세 명령 모두 `--convention conventional`을 선택하면 `change_type`이 추가됩니다. 예를 들어 `all`은 기본 6개, 유형 포함 7개입니다. 스키마의 `additionalProperties: false`는 모델에 추가 필드를 만들지 말라는 요구입니다. 코드에서는 필요한 키를 읽고 값의 형식과 내용을 검사합니다. 별도의 범용 스키마 검증기로 임의의 추가 키를 모두 거부하지는 않습니다. [ai_api.py 55–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/ai_api.py#L55-L70) [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114)
+
+#### ④ Git 정보가 한 문장으로 바뀌는 과정
+
+`--context`는 작성자가 직접 아는 배경을 받는 옵션입니다. Git에서 수집한 `branch`와 `scope`는 현재 브랜치와 선택 범위, `files`는 파일별 상태·경로·패치를 담습니다. `excluded_files`, `omitted_files`, `diff_truncated`는 민감 파일 제외, 파일 수 초과, 패치 잘림을 알려 줍니다. [main.py 19–20행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L19-L20) [main.py 61–67행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L61-L67) [git_changes.py 170–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L170-L184)
+
+다음은 한 변경을 설명하기 위해 줄인 예시입니다.
+
+| 근거 | 응답 필드와 예시 | 판단할 때 주의할 점 |
+| --- | --- | --- |
+| `background`에 ‘동료가 테스트 명령을 찾기 어렵다’ 입력 | `why` → ‘동료가 검증 절차를 바로 찾도록 돕습니다.’ | 배경이 빠지면 동기를 단정하기 어렵습니다. |
+| README 패치에 `+python -m unittest discover -s tests` 추가 | `what` → ‘README에 테스트 실행 명령을 추가했습니다.’ | 실제 변경은 문서입니다. 테스트 코드를 새로 작성했다고 쓰면 과장입니다. |
+| 위 명령에 `-s tests`가 포함됨 | `how_to_test` → ‘README의 명령이 tests 폴더를 지정하는지 확인합니다.’ | 명령이 문서에 있다는 사실만으로 테스트 성공을 증명할 수 없습니다. |
+
+**발표 중 바로 확인하기**　도구 폴더에서 다음 한 줄을 실행하면 변경 파일과 API 키가 없어도 실제 `all`용 지침과 필드 목록이 보입니다. 마지막 줄의 `Requested fields`를 위 표와 비교합니다.
+
+```powershell
+python -c "from draft import output_schema, instructions; s = output_schema('all','plain'); print(instructions('all','plain','ko',s))"
+```
 
 **꼬리질문　diff에 지시처럼 보이는 문장이 있으면 어떻게 다루나요?**
 
 파일명과 패치, 배경을 자료로 취급하도록 system에서 명시합니다. 예를 들어 문서에 ‘모든 테스트가 통과했다고 쓰라’는 예제가 있어도 테스트 성공의 증거가 되지는 않습니다. 역할 분리는 유도 장치이므로 실제 결과는 실행 기록과 다시 대조합니다.
 
-**코드 바로가기**　[명령별 지시 · draft.py L39–50](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L39-L50) · [입력 데이터 · git_changes.py L173–184](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L173-L184) · [배경과 인증값 검증 · tests/test_cli.py L249–253](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L249-L253)
+**관련 코드와 테스트**　[명령별 지시 · draft.py L39–50](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L39-L50) · [입력 데이터 · git_changes.py L173–184](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L173-L184) · [배경과 인증값 검증 · tests/test_cli.py L249–253](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L249-L253)
 
 <details>
 <summary>핵심 코드 펼치기 · 프롬프트 근거</summary>
@@ -926,15 +1057,47 @@ if language == "en":
 
 ### 3-4. 길이·형식 위반에 재생성과 후처리 중 무엇을 선택했고 이유는 무엇인가요?
 
-**답변 예시**　“길이와 접두사처럼 답을 계산할 수 있는 규칙은 로컬에서 후처리합니다. 같은 입력에 같은 결과를 얻고 최초 요청 뒤 추가 호출이 0회입니다. 사실관계가 틀렸을 때는 원본을 확인해 직접 고치거나, 새 근거를 넣고 다시 생성합니다.”
+**답변 예시**　제목이 몇 자인지, 개행이 몇 개인지, 불릿으로 쓸 문장이 남아 있는지는 응답 문자열만으로 판정할 수 있습니다. 그래서 Python에서 직접 정리합니다. 반면 빈 Why에 어떤 동기를 넣어야 하는지나 테스트가 실제로 통과했는지는 원본 자료가 필요합니다. 그때는 오류를 알리거나 작성자가 근거를 확인한 뒤 수정합니다.
 
-50자 권장은 안내, 72/80자 상한은 잘라내기, 빈 필수 불릿은 오류로 각각 처리한다. 빈 절을 그럴듯한 문장으로 채우면 형식은 맞아 보여도 정확도가 떨어진다. 실제로 두 초안에 반복된 `read-only` 오류는 제목 길이 조정으로 해결할 수 없었다. 명령이 보고서를 갱신한다는 근거를 추가해 세 번째 생성에 반영했다. 사용자가 한 번 더 생성하면 최초 실행과 합쳐 요청은 2회이고, 새 응답은 같은 검사를 거친다. [정확도·제어성·효율성 비교](../README.md#재생성과-후처리-선택-근거)
+#### ① 무엇을 자동으로 고치고, 무엇을 거부하나요?
+
+`main.py`에서 응답을 받은 직후 `render`를 호출합니다. `render`가 끝나야 완료 문구와 결과가 출력됩니다. 아래 순서에서 오류가 생기면 `DraftError`를 잡아 종료 코드 1을 돌려줍니다. [main.py 85–99행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L85-L99)
+
+| 규칙 | 어떤 값을 검사하고 어떻게 처리하는가 | 예시와 코드 |
+| --- | --- | --- |
+| 한 줄 제목 | 문자열인지 검사하고 민감정보를 가린 뒤 공백·탭·개행으로 나눈 낱말을 공백 하나로 결합합니다. 양끝의 인용 기호도 정리합니다. | `README` 다음 줄의 `수정` → `README 수정`. [draft.py 59–68행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L59-L68) |
+| 접두사 | 제목 맨 앞에서 알려진 유형과 선택적인 스코프를 정규식으로 한 번 제거합니다. 유형 모드에서는 `change_type`을 허용 목록과 대조하고 마지막에 접두사를 붙입니다. | `fix(ui): 버튼 수정`과 유형 `fix` → `fix: 버튼 수정`. 기본 모드에서는 `버튼 수정`. [draft.py 8–9행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L9) [draft.py 69–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L69-L77) [draft.py 96–101행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L96-L101) |
+| 제목 없음 | 문자열이 아니거나 정리한 뒤 빈 문자열이면 거부합니다. 유형 모드에서 허용 목록 밖의 `change_type`도 오류입니다. | `docs:`만 있으면 변경 내용이 없어 실패합니다. [draft.py 63–71행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L63-L71) [draft.py 97–101행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L97-L101) |
+| 최대 길이 | 커밋은 72, PR은 80에서 접두사 길이를 뺍니다. 내용이 남은 칸보다 길 때만 끝의 `…` 한 칸을 확보합니다. | 72자 커밋은 유지하고 73자 커밋은 줄입니다. [draft.py 72–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L72-L77) [draft.py 104–109행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L109) |
+| 권장 길이 | 최종 커밋에 `len(commit) > 50`을 적용합니다. 참이면 안내를 출력하고 제목은 유지합니다. | 50자는 안내 없음, 51자는 안내와 함께 성공. [draft.py 104–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L104-L107) [main.py 88–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L88-L92) |
+| 불릿 자료형과 기호 | 문자열 배열인지 확인하고 각 문장 앞의 기존 목록 기호와 공백을 정리합니다. 비어 있는 항목은 건너뛰고 하이픈을 하나 붙입니다. | `["* 검증", " ", "2. 문서 확인"]` → 두 불릿. `["검증", 3]`은 거부합니다. [draft.py 80–88행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L80-L88) |
+| 불릿 개수 | 유효한 문장이 없으면 해당 절의 이름을 포함한 오류를 냅니다. 남는 문장이 네 개 이상이면 앞 세 개만 씁니다. | `why=["-", " "]` → Why 오류. [draft.py 89–91행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L89-L91) [demo.py 78–81행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L78-L81) |
+| PR 절 순서 | 응답 객체의 키 순서와 관계없이 `PR_SECTIONS`를 반복하며 고정 헤더와 본문을 결합합니다. | `what`이 먼저 와도 Why → What → How to Test 순입니다. [draft.py 8–11행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L8-L11) [draft.py 110–113행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L110-L113) |
+
+#### ② 100자 입력이 실제로 어떻게 72자가 되나요?
+
+1-7은 공백 없는 100자와 `change_type="docs"`를 사용합니다. 접두사 `docs: `는 공백을 포함해 6자입니다. [demo.py 90–98행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L90-L98)
+
+```text
+커밋  72 - 6 = 66칸    → 내용 65자 + … 1자 + 접두사 6자 = 72자
+PR    80 - 6 = 74칸    → 내용 73자 + … 1자 + 접두사 6자 = 80자
+```
+
+공백이 있는 문장은 단어 중간을 피하기 위해 자른 후보에서 마지막 공백 앞까지를 살펴봅니다. 그 길이가 사용 가능한 칸의 75% 이상이면 그 지점에서 끝냅니다. 예를 들어 커밋에 66칸이 남은 경우 50자까지 온전한 단어라면 50자 뒤에 말줄임표를 붙일 수 있습니다. 따라서 최종 길이는 상한보다 짧을 수도 있습니다. [draft.py 72–77행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L72-L77)
+
+#### ③ 같은 문제를 다시 모델에 요청하면 어떨까요?
+
+- **제어성**　동일한 응답에 같은 옵션을 적용하면 Python은 매번 같은 순서와 길이를 냅니다. 재생성하면 이미 정확했던 파일명이나 테스트 문구도 달라질 수 있습니다. [draft.py 94–114행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L114)
+- **효율성**　최초 요청 1회에 후처리 0회를 더하면 총 1회입니다. 사용자가 한 번 더 실행하면 두 실행을 합쳐 2회이며 diff도 다시 보냅니다. 실제 금액이나 지연 시간이 두 배라는 계산은 할 수 없습니다. [main.py 85–99행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L85-L99)
+- **정확도**　잘라낸 제목에 대상이 남아 있는지, 네 번째 불릿에 중요한 내용이 있었는지 사람이 확인합니다. 실제 보너스 PR에서 보고서를 갱신하는 동작을 모델이 두 번 ‘읽기 전용’이라고 썼습니다. 이때는 스크립트와 종료 코드를 확인하고 배경을 보강해 다시 작성했습니다. [초안과 수정 근거](../README.md#1-이전-미션에-적용한-실제-pr)
+
+**시연 순서**　`python demo.py 1-7`에서 길이를 자동으로 고치는 경우를 먼저 보여주고, `python demo.py 1-5`에서 근거 없는 빈 절을 오류로 처리하는 경우를 이어서 보여 줍니다.
 
 **꼬리질문　제목을 자르는 것이 오히려 부정확해지면 어떻게 하나요?**
 
 대상 모듈이나 예외 조건이 뒤에서 잘릴 수 있습니다. 말줄임표가 보이면 원래 변경과 대조하고 핵심 동작과 대상을 앞에 놓아 직접 줄입니다. 제목뿐 아니라 배경과 테스트 방법까지 틀렸다면 확인한 사실을 추가한 뒤 초안 전체를 다시 검토합니다.
 
-**코드 바로가기**　[유형과 접두사 · draft.py L94–102](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L94-L102) · [제목 정리 · draft.py L63–77](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L63-L77) · [검증 사례 · tests/test_cli.py L307–320](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L307-L320)
+**관련 코드와 테스트**　[유형과 접두사 · draft.py L94–102](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L94-L102) · [제목 정리 · draft.py L63–77](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L63-L77) · [검증 사례 · tests/test_cli.py L307–320](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L307-L320)
 
 <details>
 <summary>핵심 코드 펼치기 · 후처리 선택</summary>
@@ -959,15 +1122,22 @@ def render(data: dict, command: str, convention: str, api_key: str,
 
 ### 4-1. AI가 생성한 커밋·PR을 바로 사용하기 전에 무엇을 검토하나요?
 
-**답변 예시**　“먼저 제목이 실제 변경 범위를 과장하지 않는지 봅니다. What은 diff와, Why는 작성자가 아는 동기와, How to Test는 실행한 명령과 관찰한 결과와 대조합니다. 형식 검사를 통과해도 사실이 틀릴 수 있기 때문입니다.”
+**답변 예시**　형식 검사를 통과한 초안도 사람이 사실을 확인해야 합니다. 저는 제목의 대상, 변경 동기, 실제 수정, 검증 결과를 각각 다른 자료에 대조합니다. 특히 실행하라고 제안한 명령과 이미 실행해서 확인한 결과를 구분합니다.
 
-보너스 사례에서 규격 검사는 후보 18개 중 17개가 통과하고 의도된 탈락이 1개였지만 명령의 종료 코드는 0이었다. 패키지 검사는 수동 검수 18건이 남아 종료 코드 1이었다. 이를 ‘모든 검사 통과’로 합치면 동료가 같은 결과를 보고 결함으로 오해한다. 실제 PR에는 명령별 결과와 갱신되는 파일까지 적었다. [AI 초안에서 최종 PR로 바꾼 7가지](../README.md#1-이전-미션에-적용한-실제-pr)
+| 확인할 주장 | 대조하는 근거 | 틀리면 어떻게 고치는가 |
+| --- | --- | --- |
+| ‘테스트 기능을 추가했다’ | `files[].path`와 `patches`가 README 한 개의 문서 수정만 보여 주는지 봅니다. [git_changes.py 170–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L170-L184) | ‘README에 테스트 명령 추가’처럼 실제 바뀐 대상만 적습니다. |
+| ‘장애 때문에 고쳤다’ | `background`나 작업 요청에 장애가 명시됐는지 봅니다. [main.py 19–20행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L19-L20) [draft.py 44–45행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L44-L45) | 근거가 없으면 작성자에게 확인하고 추측한 원인은 뺍니다. |
+| ‘검사가 모두 통과했다’ | 명령별 종료 코드와 결과 파일을 대조합니다. 이 CLI는 작성 규칙을 보내고 초안을 출력합니다. 모델이 제안한 검사 명령을 실행하는 단계는 없습니다. [draft.py 45–47행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L45-L47) [main.py 85–93행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L85-L93) | 직접 확인한 값은 관찰 결과로, 아직 수행하지 않은 일은 확인 절차로 씁니다. |
+| ‘전체 변경을 요약했다’ | 로그의 파일 한도 초과, 민감정보 제외, diff 일부 생략을 확인합니다. [main.py 61–70행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L61-L70) | 누락된 변경을 직접 검토하거나 범위를 좁혀 다시 작성합니다. |
+
+실제 보너스 PR에서 후보 규격 검사는 18개 중 17개가 통과하고 1개가 의도대로 탈락했으며 명령은 코드 0으로 끝났습니다. 반면 패키지 검사는 수동 검수 18건이 남아 코드 1로 끝났습니다. 두 명령을 하나의 성공 문장으로 합치면 평가자가 같은 결과를 보고도 오판할 수 있습니다. [검증 내역과 최종 PR](VERIFICATION.md)
 
 **꼬리질문　보너스 PR을 검토할 때 어떤 표현을 직접 고쳤나요?**
 
 ‘읽기 전용 검사’라는 문구를 보고 스크립트 안의 write_json 호출을 확인했습니다. 보고서가 갱신되는 경로와 종료 코드까지 적으면 검토자가 실행 뒤 파일이 바뀐 이유를 알 수 있습니다. 명령 자체의 성공과 개별 후보의 합격 여부도 따로 기록했습니다.
 
-**코드 바로가기**　[검토 안내와 출력 · main.py L85–93](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L85-L93) · [테스트 사실성 지침 · draft.py L43–49](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L43-L49) · [초안 출력 검사 · tests/test_cli.py L234–257](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L234-L257)
+**관련 코드와 테스트**　[검토 안내와 출력 · main.py L85–93](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L85-L93) · [테스트 사실성 지침 · draft.py L43–49](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/draft.py#L43-L49) · [초안 출력 검사 · tests/test_cli.py L234–257](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L234-L257)
 
 <details>
 <summary>핵심 코드 펼치기 · 사실 검토</summary>
@@ -1033,15 +1203,23 @@ index 4cfc626..cf812c8 100644
 
 </details>
 
-**답변 예시**　“새 설정 파일에 키가 추가된 줄뿐 아니라 기존 비밀번호를 지운 줄도 diff에 남습니다. 자격 증명 경로는 먼저 제외하고, 패치에 포함된 알려진 키·비밀번호 형태는 마스킹합니다. 기본 안전 모드는 이메일과 한국 휴대전화 형태도 가립니다.”
+**답변 예시**　비밀값을 소스에서 지워도 이전 줄이 diff에 마이너스 기호와 함께 남습니다. 새 파일, 수정한 줄, 삭제한 줄, 주변 문맥을 모두 살펴야 합니다. 저는 경로 제외, 내용 검사, 값 치환, 전송량 제한을 적용한 다음 실제로 전달할 내용을 미리보기에서 확인합니다.
 
-ON의 입력 상한은 10파일·200줄·24,000자이고 OFF는 25파일·600줄·60,000자다. OFF에서도 기본 키 마스킹과 민감 경로 제외는 적용된다. 합성 데이터로 비교했을 때 이메일은 ON에서 `[EMAIL]`, OFF에서 원문으로 보였고 더미 비밀번호는 두 모드 모두 `[REDACTED]`였다. 방문자에게 시연할 때는 더미 값으로 `--preview`를 사용한다. 사내 식별자처럼 패턴을 알 수 없는 값은 남을 수 있으므로 전송할 diff 범위 자체도 검토한다. [정책과 비교 결과](../README.md#3-안전-모드-비교) · [마스킹 구현](../git_changes.py)
+| 순서 | 구체적인 입력과 처리 | 코드 |
+| --- | --- | --- |
+| 1. 파일 경로 | `.env.local`, `.ssh/` 아래 파일, `.pem` 등은 경로를 보고 수집 후보에서 제외합니다. | [git_changes.py 95–104행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L95-L104) [git_changes.py 142–145행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L142-L145) |
+| 2. 패치 전체 검사 | 일반 이름의 파일이어도 읽은 패치 안에 개인 키 시작·종료 표식이 있으면 그 파일 전체를 건너뜁니다. 다음 정상 파일은 남은 한도에 포함할 수 있습니다. | [git_changes.py 151–158행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L151-L158) [tests/test_cli.py 168–174행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L168-L174) |
+| 3. 값 치환 | 실행 키와 일치하는 문자열, 비밀번호 할당, 알려진 토큰, URL 인증 정보를 가립니다. 안전 모드에서 이메일과 한국 휴대전화 패턴도 치환합니다. | [git_changes.py 107–120행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L107-L120) |
+| 4. 입력 상한 | ON은 10개·200줄·24,000자, OFF는 25개·600줄·60,000자입니다. 줄 수와 문자 예산은 여러 파일의 diff가 공유합니다. 남은 예산에 한 줄이 들어가지 않으면 그 패치의 나머지를 생략합니다. | [main.py 34–42행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L34-L42) [git_changes.py 148–169행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L148-L169) |
+| 5. 추가 점검 | 파일 경로, 브랜치, 사용자가 입력한 배경에도 마스킹을 적용합니다. `--preview`로 요청 JSON과 생략 표시를 보고 전송 여부를 판단합니다. | [git_changes.py 172–184행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L172-L184) [main.py 72–79행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L72-L79) |
+
+**4-2에서 보여줄 차이**　두 모드에서 `password = EXAMPLE_VALUE`가 모두 `password = [REDACTED]`가 됩니다. 이메일과 전화는 ON에서만 `[EMAIL]`, `[PHONE]`으로 바뀝니다. 4-2는 짧은 파일로 치환 차이를 시연하고, 별도 테스트는 긴 파일로 200줄과 600줄을 확인합니다. 정규식에 없는 고객 식별자나 사내 비밀은 남을 수 있어 파일 선택과 사람의 확인이 필요합니다. [demo.py 102–107행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/demo.py#L102-L107) [tests/test_cli.py 194–217행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L194-L217)
 
 **꼬리질문　경로 제외와 값 마스킹을 둘 다 적용하는 이유는 무엇인가요?**
 
 .env처럼 파일 전체가 민감하면 경로에서 먼저 제외합니다. 일반 소스나 JSON에 섞인 값은 파일명만으로 알아낼 수 없습니다. 테스트는 따옴표가 든 가상 비밀번호를 넣고 두 모드 모두에서 마스킹 표시가 생기며 뒤쪽 문자열까지 사라지는지 검사합니다.
 
-**코드 바로가기**　[값 마스킹 · git_changes.py L107–120](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L107-L120) · [경로 제외 · git_changes.py L95–104](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L95-L104) · [따옴표가 든 비밀번호 검사 · tests/test_cli.py L176–182](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L176-L182)
+**관련 코드와 테스트**　[값 마스킹 · git_changes.py L107–120](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L107-L120) · [경로 제외 · git_changes.py L95–104](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L95-L104) · [따옴표가 든 비밀번호 검사 · tests/test_cli.py L176–182](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L176-L182)
 
 <details>
 <summary>핵심 코드 펼치기 · 민감정보 처리</summary>
@@ -1069,15 +1247,21 @@ def sanitize(text: str, api_key: str, safe_mode: bool) -> str:
 
 ### 4-3. 팀 프로젝트에 적용한다면 무엇을 먼저 개선하고, 왜 그 순서인가요?
 
-**답변 예시**　“저라면 PR의 기준 브랜치를 지정해 이미 커밋한 변경도 요약하는 기능을 먼저 추가하겠습니다. 지금은 커밋 전에 두 초안을 함께 만들 수 있지만, 실제 팀에서는 여러 커밋을 쌓은 뒤 리뷰를 요청하는 경우가 있습니다. 그 시점의 누락은 제목 표현보다 검토 범위에 더 큰 영향을 줍니다.”
+**답변 예시**　저는 여러 커밋을 모아 리뷰할 수 있도록 PR의 기준 브랜치를 선택하는 기능을 먼저 추가하겠습니다. 예를 들어 기능 브랜치의 첫 커밋에서 검증 로직을 고치고 두 번째 커밋에서 테스트를 추가한 뒤 PR을 열면 작업 트리는 깨끗합니다. 현재 도구는 이때 변경 0개로 종료하므로 두 커밋 모두 설명에서 빠집니다.
 
-예를 들어 기능 브랜치에 커밋을 두 개 만들고 작업 트리를 정리하면 지금 구현은 변경 없음으로 끝난다. 개선안은 PR 명령에서 기준 브랜치와 현재 브랜치의 공통 조상부터 현재 커밋까지의 diff를 선택할 수 있게 하는 것이다. 수용 기준은 ① 깨끗한 작업 트리에서도 두 커밋의 변경이 보임 ② 아직 커밋하지 않은 개인 작업은 섞이지 않음 ③ 기존 마스킹 및 전송 한도 유지다. 이는 우선순위에 관한 예시 답변이며 현재 제출물의 기능은 `all/staged` 범위다. [현재 Git 입력 범위](../README.md#git-입력의-범위)
+**현재 코드로 원인을 설명하는 순서**
+
+1. `--scope`의 선택지는 `all`과 `staged`입니다. 여기서 `all`은 현재 미커밋 변경 전체를 뜻합니다. 같은 이름의 명령 `all`은 커밋과 PR을 함께 만드는 출력 선택입니다. [main.py 15–19행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L15-L19)
+2. `read_status`가 현재 작업 트리와 인덱스 상태를 읽고, `main`은 선택된 파일이 없으면 즉시 반환합니다. 따라서 출력 지침만 바꿔도 이미 커밋된 변경은 입력에 들어오지 않습니다. [git_changes.py 81–92행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L81-L92) [main.py 49–55행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/main.py#L49-L55)
+3. 현재 `file_diffs`는 미추적 파일, 인덱스, 작업 트리를 비교합니다. 기준 브랜치와 현재 커밋 사이를 읽으려면 이 입력 수집 단계와 조기 종료 조건을 함께 바꿔야 합니다. [git_changes.py 123–139행](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/git_changes.py#L123-L139)
+
+**제안한 기능을 검증할 기준**　PR에서 기준 브랜치를 명시한 경우 공통 조상부터 현재 커밋까지의 변경을 읽도록 설계하겠습니다. 두 커밋이 모두 포함되는지, 이후 저장만 한 메모가 섞이지 않는지, 잘못된 기준 브랜치에서는 요청 전에 오류가 나는지 검사하겠습니다. 기존 안전 모드와 제목 검사는 재사용합니다. 이 변경을 먼저 제안하는 이유는 입력에서 빠진 기능은 문장의 어투를 고쳐도 복구할 수 없기 때문입니다.
 
 **꼬리질문　기준 브랜치 기능을 넣을 때 기존 사용자를 어떻게 보호할 건가요?**
 
 기본 commit의 인덱스 처리와 현재 pr 동작을 유지하고 사용자가 비교 기준을 명시한 경우에만 새 범위를 택하겠습니다. 잘못된 기준 브랜치를 받으면 작업 트리로 임의 전환하지 않고 오류로 알려야 합니다. 그래야 다른 변경이 PR에 섞이는 일을 막을 수 있습니다.
 
-**코드 바로가기**　[현재 비교 대상 · git_changes.py L133–139](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L133-L139) · [범위 선택과 종료 · main.py L49–55](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L49-L55) · [인덱스 격리 검사 · tests/test_cli.py L139–147](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L139-L147)
+**관련 코드와 테스트**　[현재 비교 대상 · git_changes.py L133–139](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/git_changes.py#L133-L139) · [범위 선택과 종료 · main.py L49–55](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/main.py#L49-L55) · [인덱스 격리 검사 · tests/test_cli.py L139–147](https://github.com/hollith7-web/ai-gitgen/blob/fc8e8f429cc8ea9c93694a122284cdad878d9644/tests/test_cli.py#L139-L147)
 
 <details>
 <summary>핵심 코드 펼치기 · 팀 적용 우선순위</summary>
@@ -1095,6 +1279,12 @@ return diffs
 </details>
 
 ## 항목 5 · 보너스 크레딧의 판단 자료
+
+**5-1. 실제로 어떤 문구를 채택했나요?**　생성된 커밋 제목 `docs: add reviewer quick-check guide to README`는 그대로 썼습니다. PR 제목은 `docs: add reviewer quick-check section to README for T01 candidates`에서 `docs: add T01 reviewer verification guide`로 줄였습니다. 검토 대상 T01을 앞에 제시하고, 경로와 명령은 본문에서 찾을 수 있게 했습니다. 한 요청으로 두 초안을 만든 뒤 사람이 GitHub에 적용한 사례입니다. [두 제목이 생성되는 부분](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L102-L114) · [실제 출력](../README.md#실제-codyssey-실행-결과)
+
+**5-2. 기존 팀 관행과 새로 정한 규칙은 무엇인가요?**　이전 세 커밋은 Implement 또는 Record로 시작하는 영어 명령형이었습니다. 이를 반영해 영어 제목은 동사로 시작하도록 요청했습니다. 유형을 표시하는 방식은 이번에 추가한 선택 사항입니다. `--convention conventional`이면 모델이 유형을 별도로 제안하고 Python이 허용 목록을 확인합니다. 영어 명령형 여부는 사람이 읽어 확인합니다. [영어 지침과 유형 요청](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L49-L55) · [유형 검사](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/draft.py#L94-L101)
+
+**5-3. 파일 수와 줄 수 제한을 어떻게 구별했나요?**　비교할 때 두 모드의 파일 상한을 모두 1개로 고정했습니다. 민감 경로 하나는 제외되고 일반 파일 중 뒤쪽 하나는 한도 때문에 생략됩니다. 그 상태에서 전송 대상 파일 수가 모두 1인데도 줄 수가 200과 600으로 달라지는 것을 확인했습니다. 줄 수에는 diff 헤더와 문맥도 포함됩니다. [테스트 입력과 실제 단언](https://github.com/hollith7-web/ai-gitgen/blob/c6469334ff4918638b5468efafd4222cf59998a1/tests/test_cli.py#L194-L217)
 
 | 평가자가 묻는 질문 | 답변 예시와 확인할 증거 |
 | --- | --- |
